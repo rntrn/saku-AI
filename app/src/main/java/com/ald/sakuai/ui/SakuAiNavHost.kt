@@ -102,6 +102,8 @@ fun SakuAiNavHost() {
                 onThink = chat::toggleThink,
                 onAttach = chat::attach,
                 onRemoveDocument = chat::removeDocument,
+                onMic = chat::toggleListening,
+                onStopSpeaking = chat::stopSpeaking,
                 onRun = chat::onRunButton,
             )
         }

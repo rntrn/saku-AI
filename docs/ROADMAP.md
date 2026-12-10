@@ -8,6 +8,7 @@ Dikerjakan berurutan; tiap fase menghasilkan sesuatu yang bisa dijalankan di HP.
 | 1 | Struktur proyek, layar, navigasi | APK terbangun | Selesai (belum diuji di HP) |
 | 2 | llama.cpp sebagai submodule, `llm_bridge.cpp`, implementasi `LlmEngine` | Token tercetak dari model lokal | Kode terbangun, belum diuji di HP |
 | 3 | Chat dengan token mengalir, Stop, statistik, riwayat Room | Percakapan tersimpan | Kode terbangun, belum diuji di HP |
+| Bicara (STT) dan baca jawaban (TTS) | Kode terbangun, belum diuji di HP |
 | Baca file PDF, Word, teks | Kode terbangun, PDF diuji di PC, belum diuji di HP |
 | Scan HP asli | Kode terbangun, belum diuji di HP |
 | Pengaturan dan proteksi panas | Kode terbangun, belum diuji di HP |

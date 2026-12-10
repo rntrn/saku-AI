@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Optional, off until the user turns it on: use model files in Download without copying them. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <!-- Microphone for voice input; speech is recognised on-device when the phone supports it. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application
         android:name=".SakuAiApp"
         android:allowBackup="false"

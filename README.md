@@ -10,14 +10,14 @@ Chat AI di Android yang dirancang untuk berjalan 100% offline.
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3FB7EC?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7C6CF2?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-46C8F0?logo=jetpackcompose&logoColor=white)
-![Status](https://img.shields.io/badge/status-Fase%207%3A%20baca%20file-FF8F66)
+![Status](https://img.shields.io/badge/status-Fase%208%3A%20suara-FF8F66)
 
 </div>
 
 > [!IMPORTANT]
 > Chat, unduhan model, pengaturan, proteksi panas, dan scan HP asli sudah jalan.
-> Chat bisa membaca file PDF, Word, dan teks. Chat sudah diuji di HP; sisanya **belum**.
-> Berikutnya: fitur suara.
+> Chat bisa membaca file PDF/Word/teks, bicara dengan suara, dan membacakan jawaban.
+> Chat sudah diuji di HP; sisanya **belum**.
 
 ## Tampilan
 
@@ -93,6 +93,16 @@ Ketuk ikon dokumen di sebelah tombol Think, lalu pilih filenya.
 Batas ukuran 20 MB. File yang lebih panjang dari jatah konteks dipotong, dan aplikasi
 memberi tahu bahwa hanya bagian awal yang terbaca. Isi file tidak disalin ke mana pun;
 yang tersimpan hanya di riwayat chat HP Anda.
+
+## Bicara dan dengar
+
+- Tombol mikrofon di Chat mengubah suara jadi teks, memakai pengenal suara bawaan HP.
+  Bila HP mendukung pengenalan **tanpa internet**, itu yang dipakai; rekaman tidak pernah
+  meninggalkan HP. Kalau tidak, tombol ini menolak sampai Anda menyalakan
+  **"Izinkan suara online"** di Pengaturan, karena itu berarti rekaman dikirim ke layanan
+  suara bawaan HP (bukan ke Saku AI atau internet di luar HP).
+- **"Baca jawaban keras-keras"** di Pengaturan membacakan jawaban model dengan pembaca
+  layar bawaan Android; tidak mengunduh suara apa pun.
 
 ## Mengenali HP
 

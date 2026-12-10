@@ -32,7 +32,7 @@ app/src/main/
 │   ├── device/        DeviceScanner, ModelAdvisor, DeviceStats
 │   ├── data/model/    CatalogRepository, LocalModels, ModelDownloader
 │   ├── data/settings/ SettingsRepository, DeviceOverrides
-│   ├── data/          DocumentReader
+│   ├── data/          DocumentReader, SpeechInput, Speaker
 │   ├── data/chat/     Room: ChatDatabase, ChatRepository
 │   ├── data/settings/ (Fase 5)
 │   ├── domain/        ChatStore, ThinkSplitter, Markdown, ModelFiles, Heat, ChipMatch, DocumentText
@@ -114,6 +114,16 @@ sequenceDiagram
 - **Unduhan** memakai `DownloadManager` Android, satu per satu. File baru bernama `.gguf` setelah SHA-256 cocok.
 - **Ganti model:** yang lama dihapus setelah yang baru selesai, bukan sebelumnya.
 - **RAM:** model lebih besar dari 65% RAM ditolak sebelum dimuat, karena Android akan mematikan aplikasi.
+
+## Bicara dan dengar
+
+- `SpeechInput` memakai `SpeechRecognizer.createOnDeviceSpeechRecognizer` bila tersedia
+  (Android 13+, dan HP-nya sendiri harus mendukungnya), sehingga suara tidak pernah
+  meninggalkan HP. Jatuh ke pengenal online hanya bila pengguna menyalakannya sendiri
+  di Pengaturan; aplikasi tidak pernah memilih ini secara diam-diam.
+- `Speaker` membungkus `TextToSpeech` Android; dipanggil hanya saat jawaban selesai dan
+  "Baca jawaban keras-keras" aktif.
+- Keduanya memakai suara/pengenal yang sudah ada di HP; tidak ada model suara yang diunduh.
 
 ## Membaca file
 

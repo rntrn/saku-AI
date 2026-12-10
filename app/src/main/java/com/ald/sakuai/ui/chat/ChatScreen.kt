@@ -42,7 +42,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.ClipEntry
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -74,6 +78,8 @@ fun ChatScreen(
     onThink: () -> Unit,
     onAttach: (Uri) -> Unit,
     onRemoveDocument: () -> Unit,
+    onMic: () -> Unit,
+    onStopSpeaking: () -> Unit,
     onRun: () -> Unit,
 ) {
     // Keep the screen on while an answer is written: Android slows the CPU down when it is off.
@@ -93,6 +99,9 @@ fun ChatScreen(
                     color = Saku.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (state.speaking) {
+                IconSquare(R.drawable.ic_speaker, "Hentikan bacaan", background = Saku.Violet, onClick = onStopSpeaking)
             }
             IconSquare(R.drawable.ic_add, "Chat baru", onClick = onNewChat)
             IconSquare(R.drawable.ic_tune, "Pengaturan", onClick = onSettings)
@@ -120,7 +129,7 @@ fun ChatScreen(
             )
             PrimaryButton("Pilih file model", onClick = onPickModel)
         } else {
-            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onRun)
+            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onMic, onRun)
         }
     }
 }
@@ -247,11 +256,29 @@ private fun InputBar(
     onThink: () -> Unit,
     onAttach: (Uri) -> Unit,
     onRemoveDocument: () -> Unit,
+    onMic: () -> Unit,
     onRun: () -> Unit,
 ) {
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) onMic()
+    }
+    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onAttach) }
     val shape = RoundedCornerShape(22.dp)
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape).padding(10.dp)) {
+        if (state.listening != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Saku.Violet.copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = Saku.Lavender, modifier = Modifier.size(16.dp))
+                Text(
+                    state.listening.ifEmpty { "Mendengarkan…" }, Modifier.weight(1f).padding(start = 8.dp),
+                    color = Saku.TextSoft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         state.document?.let { document ->
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp))
@@ -294,6 +321,15 @@ private fun InputBar(
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Think", color = if (state.think) Saku.Text else Saku.TextSoft, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+            IconSquare(
+                R.drawable.ic_mic, if (state.listening != null) "Berhenti mendengarkan" else "Bicara",
+                background = if (state.listening != null) Saku.Violet else Saku.Tile,
+            ) {
+                val hasPermission = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.RECORD_AUDIO,
+                ) == PackageManager.PERMISSION_GRANTED
+                if (hasPermission) onMic() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
             }
             IconSquare(R.drawable.ic_file, "Lampirkan file", background = Saku.Tile) {
                 if (!state.reading && !state.running) picker.launch(arrayOf("*/*"))

@@ -20,6 +20,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             .putInt("context", settings.contextSize)
             .putFloat("temperature", settings.temperature)
             .putInt("heatLimit", settings.heatLimit)
+            .putBoolean("readAloud", settings.readAloud)
+            .putBoolean("onlineSpeech", settings.onlineSpeech)
             .apply()
         _settings.value = settings
     }
@@ -31,6 +33,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             contextSize = preferences.getInt("context", default.contextSize),
             temperature = preferences.getFloat("temperature", default.temperature),
             heatLimit = preferences.getInt("heatLimit", default.heatLimit),
+            readAloud = preferences.getBoolean("readAloud", default.readAloud),
+            onlineSpeech = preferences.getBoolean("onlineSpeech", default.onlineSpeech),
         )
     }
 }

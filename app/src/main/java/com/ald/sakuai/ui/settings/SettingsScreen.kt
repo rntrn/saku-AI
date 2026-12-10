@@ -63,6 +63,21 @@ fun SettingsScreen(
         ) { onChange(settings.copy(temperature = it)) }
 
         Choices(
+            "Baca jawaban keras-keras",
+            "Memakai pembaca layar bawaan HP; tidak mengunduh apa pun.",
+            listOf(false to "Mati", true to "Nyala"),
+            settings.readAloud,
+        ) { onChange(settings.copy(readAloud = it)) }
+
+        Choices(
+            "Izinkan suara online",
+            "Nyalakan hanya bila HP tidak bisa mengenali suara tanpa internet " +
+                "(lihat label di tombol mikrofon Chat). Rekaman lalu dikirim ke layanan suara HP, bukan ke Saku AI.",
+            listOf(false to "Mati", true to "Nyala"),
+            settings.onlineSpeech,
+        ) { onChange(settings.copy(onlineSpeech = it)) }
+
+        Choices(
             "Batas suhu",
             "Suhu baterai. Di atas batas, menulis diperlambat; 2 derajat lebih panas lagi, dijeda.",
             listOf(40 to "40 °C", 43 to "43 °C", 46 to "46 °C", 0 to "Mati"),

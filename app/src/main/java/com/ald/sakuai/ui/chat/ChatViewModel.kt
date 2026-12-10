@@ -6,6 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ald.sakuai.data.model.LocalModels
 import com.ald.sakuai.data.DocumentReader
+import com.ald.sakuai.data.Heard
+import com.ald.sakuai.data.Speaker
+import com.ald.sakuai.data.SpeechInput
 import com.ald.sakuai.data.settings.DeviceOverrides
 import com.ald.sakuai.data.settings.SettingsRepository
 import com.ald.sakuai.device.DeviceStats
@@ -26,6 +29,7 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -47,6 +51,11 @@ data class ChatState(
     /** A file waiting to be sent with the next message. */
     val document: Document? = null,
     val reading: Boolean = false,
+    /** Words heard so far, shown live while the mic is on; null when it is off. */
+    val listening: String? = null,
+    val speaking: Boolean = false,
+    val readAloud: Boolean = false,
+    val speechOfflineOnly: Boolean = true,
     /** Null when no model file has been chosen yet. */
     val modelName: String? = null,
     val draft: String = "",
@@ -70,7 +79,11 @@ class ChatViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val overrides: DeviceOverrides,
     private val documents: DocumentReader,
+    private val speech: SpeechInput,
+    private val speaker: Speaker,
 ) : ViewModel() {
+
+    private var listenJob: Job? = null
 
     private val _state = MutableStateFlow(ChatState())
     val state = _state.asStateFlow()
@@ -88,9 +101,47 @@ class ChatViewModel @Inject constructor(
     }
 
     /** Call when the screen appears: the model may have been changed elsewhere. */
-    fun refresh() = _state.update {
-        it.copy(modelName = models.active()?.nameWithoutExtension, stats = withDevice(it.stats))
+    fun refresh() {
+        val chosen = settings.settings.value
+        _state.update {
+            it.copy(
+                modelName = models.active()?.nameWithoutExtension,
+                stats = withDevice(it.stats),
+                readAloud = chosen.readAloud,
+                speechOfflineOnly = !chosen.onlineSpeech,
+            )
+        }
     }
+
+    fun toggleListening() {
+        if (listenJob?.isActive == true) {
+            listenJob?.cancel()
+            return
+        }
+        if (_state.value.running) return
+        _state.update { it.copy(listening = "", error = null) }
+        listenJob = viewModelScope.launch {
+            try {
+                speech.listen("id-ID", allowOnline = settings.settings.value.onlineSpeech).collect { heard ->
+                    when (heard) {
+                        is Heard.Partial -> _state.update { it.copy(listening = heard.text) }
+                        is Heard.Final -> _state.update {
+                            val said = (it.draft + " " + heard.text).trim()
+                            it.copy(draft = said, listening = null)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = e.message ?: "Suara tidak terbaca.") }
+            } finally {
+                _state.update { it.copy(listening = null) }
+            }
+        }
+    }
+
+    fun stopSpeaking() = speaker.stop()
 
     fun setDraft(text: String) = _state.update { it.copy(draft = text) }
 
@@ -200,6 +251,7 @@ class ChatViewModel @Inject constructor(
                             }
                         }
                         is AnswerUpdate.Finished -> {
+                            update.message?.text?.takeIf { _state.value.readAloud }?.let(speaker::say)
                             // The file size is how many GB of weights one token reads.
                             val speed = update.stats.writeTokensPerSecond
                             if (update.stats.generatedTokens >= MEASURE_AFTER && speed > 0) {
@@ -237,7 +289,10 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    override fun onCleared() = engine.unload()
+    override fun onCleared() {
+        engine.unload()
+        speaker.shutdown()
+    }
 
     private fun stop() {
         if (generating) {
@@ -256,4 +311,15 @@ class ChatViewModel @Inject constructor(
 
     private fun withDevice(stats: LiveStats) =
         stats.copy(ramGb = device.appRamGb(), celsius = device.batteryCelsius())
+
+    init {
+        // Reflects the state while an answer is being read out loud, polled rather than
+        // callback-driven because Speaker is a small shared singleton, not per-chat.
+        viewModelScope.launch {
+            while (true) {
+                delay(300)
+                if (_state.value.speaking != speaker.speaking) _state.update { it.copy(speaking = speaker.speaking) }
+            }
+        }
+    }
 }
