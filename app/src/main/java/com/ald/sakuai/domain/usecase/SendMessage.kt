@@ -1,6 +1,8 @@
 package com.ald.sakuai.domain.usecase
 
 import com.ald.sakuai.domain.ChatStore
+import com.ald.sakuai.domain.Document
+import com.ald.sakuai.domain.promptWith
 import com.ald.sakuai.domain.Heat
 import com.ald.sakuai.domain.ThinkSplitter
 import com.ald.sakuai.domain.model.ChatMessage
@@ -30,8 +32,20 @@ class SendMessage @Inject constructor(
     private val store: ChatStore,
     private val engine: LlmEngine,
 ) {
-    operator fun invoke(chatId: Long, text: String, options: GenerationOptions): Flow<AnswerUpdate> = flow {
-        emit(AnswerUpdate.Sent(store.save(ChatMessage(chatId = chatId, fromUser = true, text = text))))
+    operator fun invoke(
+        chatId: Long,
+        text: String,
+        options: GenerationOptions,
+        document: Document? = null,
+    ): Flow<AnswerUpdate> = flow {
+        val question = ChatMessage(
+            chatId = chatId,
+            fromUser = true,
+            text = text,
+            attachment = document?.text.orEmpty(),
+            attachmentName = document?.name.orEmpty(),
+        )
+        emit(AnswerUpdate.Sent(store.save(question)))
 
         var splitter = ThinkSplitter("", "", thinking = false)
         var tokens = 0
@@ -73,12 +87,17 @@ class SendMessage @Inject constructor(
         // Chat templates expect user and assistant to alternate; a failed answer leaves two questions in a row.
         val turns = mutableListOf<ChatTurn>()
         for (message in messages) {
-            if (message.text.isBlank()) continue
+            val text = if (message.attachment.isBlank()) {
+                message.text
+            } else {
+                promptWith(Document(message.attachmentName, message.attachment, truncated = false), message.text)
+            }
+            if (text.isBlank()) continue
             val last = turns.lastOrNull()
             if (last != null && last.fromUser == message.fromUser) {
-                turns[turns.lastIndex] = last.copy(text = last.text + "\n\n" + message.text)
+                turns[turns.lastIndex] = last.copy(text = last.text + "\n\n" + text)
             } else {
-                turns += ChatTurn(message.fromUser, message.text)
+                turns += ChatTurn(message.fromUser, text)
             }
         }
         return turns.dropWhile { !it.fromUser }

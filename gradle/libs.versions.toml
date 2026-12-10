@@ -10,6 +10,7 @@ lifecycle = "2.11.1"
 navigation = "2.10.2"
 serialization = "1.13.0"
 junit = "4.13.2"
+pdfbox = "2.0.27.0"
 room = "2.8.5"
 
 [libraries]
@@ -25,6 +26,7 @@ hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hil
 hilt-viewmodel-compose = { module = "androidx.hilt:hilt-lifecycle-viewmodel-compose", version.ref = "androidxHilt" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 junit = { module = "junit:junit", version.ref = "junit" }
+pdfbox = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }

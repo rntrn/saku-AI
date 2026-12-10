@@ -2,6 +2,9 @@ package com.ald.sakuai.ui.chat
 
 import android.content.ClipData
 import androidx.compose.foundation.Image
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,6 +72,8 @@ fun ChatScreen(
     onNewChat: () -> Unit,
     onDraft: (String) -> Unit,
     onThink: () -> Unit,
+    onAttach: (Uri) -> Unit,
+    onRemoveDocument: () -> Unit,
     onRun: () -> Unit,
 ) {
     // Keep the screen on while an answer is written: Android slows the CPU down when it is off.
@@ -104,7 +109,7 @@ fun ChatScreen(
             state.error?.let { item(key = "error") { Text(it, color = Saku.Coral, fontSize = 13.sp) } }
             state.streaming?.let { item(key = "streaming") { AnswerBubble(it.answer, it.reasoning, it.status) } }
             items(state.messages.asReversed(), key = { it.id }) {
-                if (it.fromUser) UserBubble(it.text) else AnswerBubble(it.text, it.reasoning)
+                if (it.fromUser) UserBubble(it.text, it.attachmentName) else AnswerBubble(it.text, it.reasoning)
             }
         }
 
@@ -115,7 +120,7 @@ fun ChatScreen(
             )
             PrimaryButton("Pilih file model", onClick = onPickModel)
         } else {
-            InputBar(state, onDraft, onThink, onRun)
+            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onRun)
         }
     }
 }
@@ -151,8 +156,20 @@ private fun Stat(label: String, value: String?, unit: String, color: Color, modi
 }
 
 @Composable
-private fun UserBubble(text: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+private fun UserBubble(text: String, attachmentName: String = "") {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        if (attachmentName.isNotEmpty()) {
+            Row(
+                Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_file), contentDescription = "Lampiran",
+                    tint = Saku.TextFaint, modifier = Modifier.size(14.dp),
+                )
+                Text(attachmentName, color = Saku.TextFaint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         SelectionContainer {
             Text(
                 text,
@@ -224,9 +241,37 @@ private fun CodeBlock(language: String, code: String) {
 }
 
 @Composable
-private fun InputBar(state: ChatState, onDraft: (String) -> Unit, onThink: () -> Unit, onRun: () -> Unit) {
+private fun InputBar(
+    state: ChatState,
+    onDraft: (String) -> Unit,
+    onThink: () -> Unit,
+    onAttach: (Uri) -> Unit,
+    onRemoveDocument: () -> Unit,
+    onRun: () -> Unit,
+) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onAttach) }
     val shape = RoundedCornerShape(22.dp)
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape).padding(10.dp)) {
+        state.document?.let { document ->
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Saku.Tile).padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_file), contentDescription = null, tint = Saku.Cyan, modifier = Modifier.size(16.dp))
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(document.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${document.words} kata" + if (document.truncated) " \u00b7 hanya bagian awal yang muat" else "",
+                        color = if (document.truncated) Saku.Amber else Saku.TextMuted, fontSize = 11.sp,
+                    )
+                }
+                Text(
+                    "Hapus", Modifier.clickable(onClick = onRemoveDocument).padding(6.dp),
+                    color = Saku.Coral, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+        }
         BasicTextField(
             value = state.draft,
             onValueChange = onDraft,
@@ -250,8 +295,12 @@ private fun InputBar(state: ChatState, onDraft: (String) -> Unit, onThink: () ->
             ) {
                 Text("Think", color = if (state.think) Saku.Text else Saku.TextSoft, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
-            // Image input needs the engine; the button is shown but does nothing yet.
-            IconSquare(R.drawable.ic_image, "Lampirkan gambar", background = Saku.Tile) {}
+            IconSquare(R.drawable.ic_file, "Lampirkan file", background = Saku.Tile) {
+                if (!state.reading && !state.running) picker.launch(arrayOf("*/*"))
+            }
+            if (state.reading) {
+                Text("Membaca file…", color = Saku.TextMuted, fontSize = 12.sp)
+            }
             Spacer(Modifier.weight(1f))
             val brush: Brush =
                 if (state.running) SolidColor(Saku.Coral) else Brush.linearGradient(listOf(Color(0xFF3FB7EC), Saku.Violet))

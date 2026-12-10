@@ -1,13 +1,17 @@
 package com.ald.sakuai.ui.chat
 
+import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ald.sakuai.data.model.LocalModels
+import com.ald.sakuai.data.DocumentReader
 import com.ald.sakuai.data.settings.DeviceOverrides
 import com.ald.sakuai.data.settings.SettingsRepository
 import com.ald.sakuai.device.DeviceStats
 import com.ald.sakuai.domain.ChatStore
+import com.ald.sakuai.domain.Document
+import com.ald.sakuai.domain.documentBudget
 import com.ald.sakuai.domain.Heat
 import com.ald.sakuai.domain.heatOf
 import com.ald.sakuai.domain.model.ChatMessage
@@ -40,6 +44,9 @@ data class LiveStats(
 
 data class ChatState(
     val messages: List<ChatMessage> = emptyList(),
+    /** A file waiting to be sent with the next message. */
+    val document: Document? = null,
+    val reading: Boolean = false,
     /** Null when no model file has been chosen yet. */
     val modelName: String? = null,
     val draft: String = "",
@@ -62,6 +69,7 @@ class ChatViewModel @Inject constructor(
     private val device: DeviceStats,
     private val settings: SettingsRepository,
     private val overrides: DeviceOverrides,
+    private val documents: DocumentReader,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ChatState())
@@ -86,6 +94,26 @@ class ChatViewModel @Inject constructor(
 
     fun setDraft(text: String) = _state.update { it.copy(draft = text) }
 
+    fun attach(uri: Uri) {
+        if (_state.value.reading || _state.value.running) return
+        _state.update { it.copy(reading = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val budget = documentBudget(settings.settings.value.contextSize, ANSWER_TOKENS)
+                val document = documents.read(uri, budget)
+                _state.update { it.copy(document = document) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = e.message ?: "File tidak bisa dibaca.") }
+            } finally {
+                _state.update { it.copy(reading = false) }
+            }
+        }
+    }
+
+    fun removeDocument() = _state.update { it.copy(document = null) }
+
     fun toggleThink() = _state.update { it.copy(think = !it.think) }
 
     fun newChat() {
@@ -100,10 +128,13 @@ class ChatViewModel @Inject constructor(
             return
         }
         val text = _state.value.draft.trim()
+        val document = _state.value.document
         val file = models.active()
-        if (text.isEmpty() || file == null) return
+        if ((text.isEmpty() && document == null) || file == null) return
         val think = _state.value.think
-        _state.update { it.copy(draft = "", error = null, streaming = Streaming(status = "Memuat model…")) }
+        _state.update {
+            it.copy(draft = "", document = null, error = null, streaming = Streaming(status = "Memuat model…"))
+        }
 
         job = viewModelScope.launch {
             try {
@@ -121,11 +152,11 @@ class ChatViewModel @Inject constructor(
                 val options = GenerationOptions(
                     think = think,
                     // Thinking uses up tokens before the answer even starts.
-                    maxTokens = if (think) 2048 else 1024,
+                    maxTokens = if (think) ANSWER_TOKENS * 2 else ANSWER_TOKENS,
                     temperature = chosen.temperature,
                     heat = { heatOf(device.batteryCelsius(), chosen.heatLimit, device.thermalStatus()) },
                 )
-                sendMessage(chatId, text, options).collect { update ->
+                sendMessage(chatId, text, options, document).collect { update ->
                     when (update) {
                         is AnswerUpdate.Sent -> _state.update { it.copy(messages = it.messages + update.message) }
                         is AnswerUpdate.Reading -> _state.update {
@@ -185,14 +216,19 @@ class ChatViewModel @Inject constructor(
                     }
                 }
             } catch (e: CancellationException) {
-                if (!generating) _state.update { it.copy(draft = text) }
+                if (!generating) _state.update { it.copy(draft = text, document = document) }
                 throw e
             } catch (e: Exception) {
                 val messages = store.messages(chatId)
                 _state.update {
                     // If the model did not even load, the question is still unsent: give it back.
-                    val draft = if (generating) it.draft else text
-                    it.copy(messages = messages, draft = draft, error = e.message ?: "Terjadi kesalahan.")
+                    val unsent = !generating
+                    it.copy(
+                        messages = messages,
+                        draft = if (unsent) text else it.draft,
+                        document = if (unsent) document else it.document,
+                        error = e.message ?: "Terjadi kesalahan.",
+                    )
                 }
             } finally {
                 generating = false
@@ -215,6 +251,7 @@ class ChatViewModel @Inject constructor(
     private companion object {
         /** Short answers are mostly warm-up, so they do not count as a measurement. */
         const val MEASURE_AFTER = 24
+        const val ANSWER_TOKENS = 1024
     }
 
     private fun withDevice(stats: LiveStats) =

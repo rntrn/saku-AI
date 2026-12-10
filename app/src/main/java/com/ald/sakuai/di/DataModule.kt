@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.ald.sakuai.data.chat.ChatDao
 import com.ald.sakuai.data.chat.ChatDatabase
 import com.ald.sakuai.data.chat.ChatRepository
+import com.ald.sakuai.data.chat.MIGRATION_1_2
 import com.ald.sakuai.domain.ChatStore
 import dagger.Binds
 import dagger.Module
@@ -24,7 +25,9 @@ abstract class DataModule {
         @Provides
         @Singleton
         fun database(@ApplicationContext context: Context): ChatDatabase =
-            Room.databaseBuilder(context, ChatDatabase::class.java, "chats.db").build()
+            Room.databaseBuilder(context, ChatDatabase::class.java, "chats.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
 
         @Provides
         fun chatDao(database: ChatDatabase): ChatDao = database.chatDao()

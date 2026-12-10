@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ald.sakuai.BuildConfig
 import com.ald.sakuai.R
 import com.ald.sakuai.domain.model.Settings
 import com.ald.sakuai.ui.components.ChoiceChip
@@ -27,7 +28,15 @@ fun SettingsScreen(
     onReset: () -> Unit,
     onBack: () -> Unit,
 ) {
-    ScreenScaffold(footer = { QuietButton("Kembalikan ke saran otomatis", onReset) }) {
+    ScreenScaffold(
+        footer = {
+            QuietButton("Kembalikan ke saran otomatis", onReset)
+            Text(
+                "Saku AI ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                Modifier.padding(top = 10.dp), color = Saku.TextFaint, fontSize = 12.sp,
+            )
+        },
+    ) {
         TopBar("", R.drawable.ic_back, onBack)
         Heading("Pengaturan", "Berlaku mulai pesan berikutnya.")
 

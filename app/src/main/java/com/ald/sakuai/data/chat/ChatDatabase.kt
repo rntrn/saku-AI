@@ -7,6 +7,9 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 
 @Entity(tableName = "messages")
 data class MessageEntity(
@@ -16,6 +19,8 @@ data class MessageEntity(
     val text: String,
     val reasoning: String,
     val createdAt: Long,
+    val attachment: String = "",
+    val attachmentName: String = "",
 )
 
 @Dao
@@ -30,7 +35,14 @@ interface ChatDao {
     suspend fun insert(message: MessageEntity): Long
 }
 
-@Database(entities = [MessageEntity::class], version = 1, exportSchema = false)
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE messages ADD COLUMN attachment TEXT NOT NULL DEFAULT ''")
+        connection.execSQL("ALTER TABLE messages ADD COLUMN attachmentName TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+@Database(entities = [MessageEntity::class], version = 2, exportSchema = false)
 abstract class ChatDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 }

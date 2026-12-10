@@ -100,6 +100,8 @@ fun SakuAiNavHost() {
                 onNewChat = chat::newChat,
                 onDraft = chat::setDraft,
                 onThink = chat::toggleThink,
+                onAttach = chat::attach,
+                onRemoveDocument = chat::removeDocument,
                 onRun = chat::onRunButton,
             )
         }

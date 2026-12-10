@@ -32,9 +32,10 @@ app/src/main/
 │   ├── device/        DeviceScanner, ModelAdvisor, DeviceStats
 │   ├── data/model/    CatalogRepository, LocalModels, ModelDownloader
 │   ├── data/settings/ SettingsRepository, DeviceOverrides
+│   ├── data/          DocumentReader
 │   ├── data/chat/     Room: ChatDatabase, ChatRepository
 │   ├── data/settings/ (Fase 5)
-│   ├── domain/        ChatStore, ThinkSplitter, Markdown, ModelFiles, Heat, ChipMatch
+│   ├── domain/        ChatStore, ThinkSplitter, Markdown, ModelFiles, Heat, ChipMatch, DocumentText
 │   ├── domain/model/  ModelInfo, ChipInfo, DeviceProfile, Fit, ChatMessage
 │   ├── domain/usecase/SendMessage
 │   ├── di/            EngineModule, DataModule
@@ -113,6 +114,15 @@ sequenceDiagram
 - **Unduhan** memakai `DownloadManager` Android, satu per satu. File baru bernama `.gguf` setelah SHA-256 cocok.
 - **Ganti model:** yang lama dihapus setelah yang baru selesai, bukan sebelumnya.
 - **RAM:** model lebih besar dari 65% RAM ditolak sebelum dimuat, karena Android akan mematikan aplikasi.
+
+## Membaca file
+
+- Teks diambil di `DocumentReader`: PDFBox untuk PDF, zip + XML untuk .docx, apa adanya untuk teks.
+- Pemotongan dan penyusunan prompt ada di `domain/DocumentText.kt`, jadi bisa diuji tanpa HP.
+- Isi file disimpan di kolom `attachment` pada tabel pesan, terpisah dari apa yang diketik pengguna,
+  sehingga gelembung chat tetap pendek tetapi model masih melihat dokumennya pada pertanyaan lanjutan.
+- Jatah ≈ 3,3 karakter per token, menyisakan ruang untuk jawaban.
+- Batas 20 MB, karena file raksasa menghabiskan memori jauh sebelum model sempat membacanya.
 
 ## Mengenali HP
 

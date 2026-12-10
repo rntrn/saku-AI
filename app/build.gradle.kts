@@ -18,8 +18,8 @@ android {
         applicationId = "com.ald.sakuai"
         minSdk = 31 // Build.SOC_MODEL
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.6.0"
+        versionCode = 8
+        versionName = "0.7.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -45,6 +45,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     externalNativeBuild {
@@ -78,6 +79,7 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.viewmodel.compose)
     implementation(libs.serialization.json)
+    implementation(libs.pdfbox)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)

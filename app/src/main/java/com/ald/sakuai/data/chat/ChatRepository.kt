@@ -6,7 +6,9 @@ import javax.inject.Inject
 
 class ChatRepository @Inject constructor(private val dao: ChatDao) : ChatStore {
     override suspend fun messages(chatId: Long): List<ChatMessage> =
-        dao.messages(chatId).map { ChatMessage(it.id, it.chatId, it.fromUser, it.text, it.reasoning) }
+        dao.messages(chatId).map {
+            ChatMessage(it.id, it.chatId, it.fromUser, it.text, it.reasoning, it.attachment, it.attachmentName)
+        }
 
     override suspend fun latestChatId(): Long? = dao.latestChatId()
 
@@ -17,6 +19,8 @@ class ChatRepository @Inject constructor(private val dao: ChatDao) : ChatStore {
             text = message.text,
             reasoning = message.reasoning,
             createdAt = System.currentTimeMillis(),
+            attachment = message.attachment,
+            attachmentName = message.attachmentName,
         )
         return message.copy(id = dao.insert(entity))
     }

@@ -10,13 +10,14 @@ Chat AI di Android yang dirancang untuk berjalan 100% offline.
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3FB7EC?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7C6CF2?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-46C8F0?logo=jetpackcompose&logoColor=white)
-![Status](https://img.shields.io/badge/status-Fase%206%3A%20scan%20HP-FF8F66)
+![Status](https://img.shields.io/badge/status-Fase%207%3A%20baca%20file-FF8F66)
 
 </div>
 
 > [!IMPORTANT]
 > Chat, unduhan model, pengaturan, proteksi panas, dan scan HP asli sudah jalan.
-> Chat sudah diuji di HP; sisanya **belum**. Berikutnya: baca file dan fitur suara.
+> Chat bisa membaca file PDF, Word, dan teks. Chat sudah diuji di HP; sisanya **belum**.
+> Berikutnya: fitur suara.
 
 ## Tampilan
 
@@ -77,6 +78,21 @@ cd saku-AI
 ```
 
 APK ada di `app\build\outputs\apk\debug\app-debug.apk` (hanya untuk HP ARM 64-bit).
+
+## Bertanya tentang sebuah file
+
+Ketuk ikon dokumen di sebelah tombol Think, lalu pilih filenya.
+
+| Jenis | Didukung |
+|---|---|
+| PDF | Ya, selama isinya teks (bukan hasil pindaian) |
+| Word (.docx) | Ya |
+| Teks, Markdown, CSV, JSON, kode | Ya |
+| Gambar, PDF hasil pindaian, .doc lama | Belum |
+
+Batas ukuran 20 MB. File yang lebih panjang dari jatah konteks dipotong, dan aplikasi
+memberi tahu bahwa hanya bagian awal yang terbaca. Isi file tidak disalin ke mana pun;
+yang tersimpan hanya di riwayat chat HP Anda.
 
 ## Mengenali HP
 
