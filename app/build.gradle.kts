@@ -12,13 +12,24 @@ android {
         version = release(37) { minorApiLevel = 2 }
     }
     buildToolsVersion = "37.0.0"
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = "com.ald.sakuai"
         minSdk = 31 // Build.SOC_MODEL
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 6
+        versionName = "0.5.0"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+        externalNativeBuild {
+            cmake {
+                // Always optimized: a debug build of llama.cpp is many times slower.
+                arguments += "-DCMAKE_BUILD_TYPE=Release"
+            }
+        }
     }
 
     buildTypes {
@@ -35,6 +46,24 @@ android {
     buildFeatures {
         compose = true
     }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+
+    // ggml loads its CPU backends from the native library folder, so they must be extracted on install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        // Compressed dex keeps the APK small enough to send to a phone as one file.
+        dex {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 dependencies {
@@ -49,5 +78,8 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.viewmodel.compose)
     implementation(libs.serialization.json)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
     testImplementation(libs.junit)
 }

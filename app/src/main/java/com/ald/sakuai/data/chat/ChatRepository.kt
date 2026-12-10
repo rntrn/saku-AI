@@ -1,0 +1,23 @@
+package com.ald.sakuai.data.chat
+
+import com.ald.sakuai.domain.ChatStore
+import com.ald.sakuai.domain.model.ChatMessage
+import javax.inject.Inject
+
+class ChatRepository @Inject constructor(private val dao: ChatDao) : ChatStore {
+    override suspend fun messages(chatId: Long): List<ChatMessage> =
+        dao.messages(chatId).map { ChatMessage(it.id, it.chatId, it.fromUser, it.text, it.reasoning) }
+
+    override suspend fun latestChatId(): Long? = dao.latestChatId()
+
+    override suspend fun save(message: ChatMessage): ChatMessage {
+        val entity = MessageEntity(
+            chatId = message.chatId,
+            fromUser = message.fromUser,
+            text = message.text,
+            reasoning = message.reasoning,
+            createdAt = System.currentTimeMillis(),
+        )
+        return message.copy(id = dao.insert(entity))
+    }
+}

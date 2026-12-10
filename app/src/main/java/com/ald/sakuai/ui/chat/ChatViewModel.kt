@@ -1,68 +1,210 @@
 package com.ald.sakuai.ui.chat
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ald.sakuai.data.model.LocalModels
+import com.ald.sakuai.data.settings.SettingsRepository
+import com.ald.sakuai.device.DeviceStats
+import com.ald.sakuai.domain.ChatStore
+import com.ald.sakuai.domain.Heat
+import com.ald.sakuai.domain.heatOf
+import com.ald.sakuai.domain.model.ChatMessage
+import com.ald.sakuai.domain.usecase.AnswerUpdate
+import com.ald.sakuai.domain.usecase.SendMessage
+import com.ald.sakuai.engine.CpuThreads
+import com.ald.sakuai.engine.GenerationOptions
+import com.ald.sakuai.engine.LlmEngine
+import com.ald.sakuai.engine.ModelConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-data class ChatMessage(val fromUser: Boolean, val text: String, val code: String? = null, val language: String = "")
+/** The answer being written. */
+data class Streaming(val reasoning: String = "", val answer: String = "", val status: String)
 
-data class ChatState(
-    val messages: List<ChatMessage>,
-    val draft: String = "",
-    val think: Boolean = false,
-    /** True while an answer is being written. */
-    val running: Boolean = false,
+/** Null means not measured yet. */
+data class LiveStats(
+    val readTokensPerSecond: Double? = null,
+    val writeTokensPerSecond: Double? = null,
+    val ramGb: Double? = null,
+    val celsius: Double? = null,
 )
 
-/** Fase 1: sample conversation only. The engine is wired in Fase 2 and 3. */
-@HiltViewModel
-class ChatViewModel @Inject constructor() : ViewModel() {
+data class ChatState(
+    val messages: List<ChatMessage> = emptyList(),
+    /** Null when no model file has been chosen yet. */
+    val modelName: String? = null,
+    val draft: String = "",
+    val think: Boolean = false,
+    val streaming: Streaming? = null,
+    val stats: LiveStats = LiveStats(),
+    val error: String? = null,
+) {
+    val running: Boolean get() = streaming != null
+}
 
-    private val _state = MutableStateFlow(
-        ChatState(
-            messages = listOf(
-                ChatMessage(true, "Buatkan fungsi Python untuk cek bilangan prima"),
-                ChatMessage(
-                    fromUser = false,
-                    text = "Ini versi sederhana yang cukup cepat, hanya mengecek pembagi sampai akar n:",
-                    language = "python",
-                    code = """
-                        def is_prime(n: int) -> bool:
-                            if n < 2:
-                                return False
-                            i = 2
-                            while i * i <= n:
-                                if n % i == 0:
-                                    return False
-                                i += 1
-                            return True
-                    """.trimIndent(),
-                ),
-            ),
-            running = true,
-        ),
-    )
+fun decimal(value: Double): String = String.format(Locale.forLanguageTag("id-ID"), "%.1f", value)
+
+@HiltViewModel
+class ChatViewModel @Inject constructor(
+    private val store: ChatStore,
+    private val sendMessage: SendMessage,
+    private val engine: LlmEngine,
+    private val models: LocalModels,
+    private val device: DeviceStats,
+    private val settings: SettingsRepository,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(ChatState())
     val state = _state.asStateFlow()
+
+    private var chatId = 1L
+    private var job: Job? = null
+
+    /** True once the engine is reading or writing, so Stop must go to the engine. */
+    private var generating = false
+
+    private val history = viewModelScope.launch {
+        chatId = store.latestChatId() ?: 1L
+        val messages = store.messages(chatId)
+        _state.update { it.copy(messages = messages) }
+    }
+
+    /** Call when the screen appears: the model may have been changed elsewhere. */
+    fun refresh() = _state.update {
+        it.copy(modelName = models.active()?.nameWithoutExtension, stats = withDevice(it.stats))
+    }
 
     fun setDraft(text: String) = _state.update { it.copy(draft = text) }
 
     fun toggleThink() = _state.update { it.copy(think = !it.think) }
 
-    fun newChat() = _state.update { ChatState(emptyList(), think = it.think) }
+    fun newChat() {
+        if (_state.value.running || _state.value.messages.isEmpty()) return
+        chatId++
+        _state.update { it.copy(messages = emptyList(), error = null) }
+    }
 
-    fun onRunButton() = _state.update {
-        when {
-            it.running -> it.copy(running = false)
-            it.draft.isBlank() -> it
-            else -> it.copy(
-                draft = "",
-                messages = it.messages +
-                    ChatMessage(true, it.draft.trim()) +
-                    ChatMessage(false, "Mesin AI belum dipasang. Jawaban asli mulai tersedia di Fase 2."),
-            )
+    fun onRunButton() {
+        if (_state.value.running) {
+            stop()
+            return
+        }
+        val text = _state.value.draft.trim()
+        val file = models.active()
+        if (text.isEmpty() || file == null) return
+        val think = _state.value.think
+        _state.update { it.copy(draft = "", error = null, streaming = Streaming(status = "Memuat model…")) }
+
+        job = viewModelScope.launch {
+            try {
+                history.join()
+                val chosen = settings.settings.value
+                val config = ModelConfig(file.absolutePath, chosen.threads ?: CpuThreads.detect(), chosen.contextSize)
+                if (engine.loaded != config) engine.load(config)
+                _state.update { it.copy(streaming = Streaming(status = "Membaca pertanyaan…")) }
+                generating = true
+                var firstToken = 0L
+                var lastSample = 0L
+                var tokens = 0
+                var tokensBefore = 0
+                var heat = Heat.NORMAL
+                val options = GenerationOptions(
+                    think = think,
+                    // Thinking uses up tokens before the answer even starts.
+                    maxTokens = if (think) 2048 else 1024,
+                    temperature = chosen.temperature,
+                    heat = { heatOf(device.batteryCelsius(), chosen.heatLimit, device.thermalStatus()) },
+                )
+                sendMessage(chatId, text, options).collect { update ->
+                    when (update) {
+                        is AnswerUpdate.Sent -> _state.update { it.copy(messages = it.messages + update.message) }
+                        is AnswerUpdate.Reading -> _state.update {
+                            it.copy(
+                                streaming = Streaming(status = "Sudah membaca ${update.promptTokens} token…"),
+                                stats = it.stats.copy(readTokensPerSecond = update.readTokensPerSecond),
+                            )
+                        }
+                        is AnswerUpdate.HeatChanged -> {
+                            heat = update.heat
+                            // Measure the speed afresh: a pause must not count.
+                            firstToken = 0L
+                            tokensBefore = tokens
+                            if (heat == Heat.HOT) {
+                                _state.update {
+                                    val shown = it.streaming ?: Streaming(status = "")
+                                    it.copy(
+                                        streaming = shown.copy(status = "Jeda: HP terlalu panas. Lanjut sendiri setelah dingin."),
+                                        stats = withDevice(it.stats),
+                                    )
+                                }
+                            }
+                        }
+                        is AnswerUpdate.Writing -> {
+                            tokens = update.tokens
+                            val now = SystemClock.elapsedRealtime()
+                            if (firstToken == 0L) firstToken = now
+                            val written = update.tokens - tokensBefore - 1
+                            val speed = if (now > firstToken && written > 0) written * 1000.0 / (now - firstToken) else null
+                            val sample = now - lastSample >= 1000
+                            if (sample) lastSample = now
+                            val verb = if (update.answer.isEmpty()) "Berpikir" else "Sedang menulis"
+                            val slowed = if (heat == Heat.WARM) " · diperlambat, HP hangat" else ""
+                            val detail = speed?.let { " · ${decimal(it)} tok/s" }.orEmpty() + slowed
+                            _state.update {
+                                val stats = it.stats.copy(writeTokensPerSecond = speed)
+                                it.copy(
+                                    streaming = Streaming(update.reasoning, update.answer, "$verb · ${update.tokens} token$detail"),
+                                    stats = if (sample) withDevice(stats) else stats,
+                                )
+                            }
+                        }
+                        is AnswerUpdate.Finished -> _state.update {
+                            it.copy(
+                                messages = update.message?.let { answer -> it.messages + answer } ?: it.messages,
+                                streaming = null,
+                                stats = withDevice(
+                                    it.stats.copy(writeTokensPerSecond = update.stats.writeTokensPerSecond),
+                                ),
+                            )
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                if (!generating) _state.update { it.copy(draft = text) }
+                throw e
+            } catch (e: Exception) {
+                val messages = store.messages(chatId)
+                _state.update {
+                    // If the model did not even load, the question is still unsent: give it back.
+                    val draft = if (generating) it.draft else text
+                    it.copy(messages = messages, draft = draft, error = e.message ?: "Terjadi kesalahan.")
+                }
+            } finally {
+                generating = false
+                _state.update { it.copy(streaming = null) }
+            }
         }
     }
+
+    override fun onCleared() = engine.unload()
+
+    private fun stop() {
+        if (generating) {
+            engine.stop()
+        } else {
+            // Still loading: the load finishes, then nothing is asked. Give the question back.
+            job?.cancel()
+        }
+    }
+
+    private fun withDevice(stats: LiveStats) =
+        stats.copy(ramGb = device.appRamGb(), celsius = device.batteryCelsius())
 }

@@ -2,7 +2,7 @@ package com.ald.sakuai.domain.model
 
 import kotlinx.serialization.Serializable
 
-/** One catalog entry from assets/models.json. Url, checksum and Gemma sizes are filled in Fase 0/4. */
+/** One catalog entry from assets/models.json. */
 @Serializable
 data class ModelInfo(
     val id: String,
@@ -16,6 +16,8 @@ data class ModelInfo(
     val abilities: List<String>,
     val chatTemplate: String,
     val file: String? = null,
+    /** Exact size of [file]; also how a copy already on the phone is recognized. */
+    val bytes: Long? = null,
     val url: String? = null,
     val sha256: String? = null,
 )

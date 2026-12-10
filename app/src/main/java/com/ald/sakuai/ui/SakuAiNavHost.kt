@@ -1,18 +1,25 @@
 package com.ald.sakuai.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.ald.sakuai.ui.bench.EngineTestScreen
+import com.ald.sakuai.ui.bench.EngineTestViewModel
 import com.ald.sakuai.ui.chat.ChatScreen
 import com.ald.sakuai.ui.chat.ChatViewModel
 import com.ald.sakuai.ui.models.ModelManagerScreen
+import com.ald.sakuai.ui.models.ModelsViewModel
 import com.ald.sakuai.ui.models.RecommendationScreen
 import com.ald.sakuai.ui.scan.DeviceScanScreen
 import com.ald.sakuai.ui.settings.SettingsScreen
+import com.ald.sakuai.ui.settings.SettingsViewModel
 import com.ald.sakuai.ui.welcome.WelcomeScreen
 
 private object Route {
@@ -22,6 +29,7 @@ private object Route {
     const val CHAT = "chat"
     const val MODELS = "models"
     const val SETTINGS = "settings"
+    const val ENGINE_TEST = "engine-test"
 }
 
 @Composable
@@ -31,9 +39,30 @@ fun SakuAiNavHost() {
     val setup: SetupViewModel = hiltViewModel()
     val setupState by setup.state.collectAsStateWithLifecycle()
 
-    NavHost(nav, startDestination = Route.WELCOME) {
+    val models: ModelsViewModel = hiltViewModel()
+    val modelsState by models.state.collectAsStateWithLifecycle()
+    // Files can be added or removed outside the app, and permission granted in Android settings.
+    LifecycleResumeEffect(Unit) {
+        models.refresh()
+        onPauseOrDispose { }
+    }
+
+    // With a model already on the phone, open straight into the conversation.
+    val start = rememberSaveable { if (modelsState.active != null) Route.CHAT else Route.WELCOME }
+    // Setup is finished: Back from chat should leave the app.
+    // A chat already underneath is reused, so an answer being written there is not cut off.
+    fun openChat() {
+        if (!nav.popBackStack(Route.CHAT, inclusive = false)) {
+            nav.navigate(Route.CHAT) { popUpTo(nav.graph.id) { inclusive = true } }
+        }
+    }
+
+    NavHost(nav, startDestination = start) {
         composable(Route.WELCOME) {
-            WelcomeScreen(onStart = { nav.navigate(Route.SCAN) })
+            WelcomeScreen(
+                onStart = { nav.navigate(Route.SCAN) },
+                onEngineTest = { nav.navigate(Route.ENGINE_TEST) },
+            )
         }
         composable(Route.SCAN) {
             DeviceScanScreen(
@@ -48,21 +77,23 @@ fun SakuAiNavHost() {
         composable(Route.RECOMMEND) {
             RecommendationScreen(
                 state = setupState,
+                models = modelsState,
                 onBack = { nav.popBackStack() },
-                onDownload = setup::toggleDownload,
-                onChat = {
-                    // Setup is finished: Back from chat should leave the app.
-                    nav.navigate(Route.CHAT) { popUpTo(Route.WELCOME) { inclusive = true } }
-                },
+                onUse = models::use,
+                onDownload = models::download,
+                onCancel = models::cancelDownload,
+                onManage = { nav.navigate(Route.MODELS) },
+                onChat = { openChat() },
             )
         }
         composable(Route.CHAT) {
             val chat: ChatViewModel = hiltViewModel()
             val state by chat.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { chat.refresh() }
             ChatScreen(
                 state = state,
-                modelName = setupState.recommended.model.name,
                 onModels = { nav.navigate(Route.MODELS) },
+                onPickModel = { nav.navigate(Route.MODELS) },
                 onSettings = { nav.navigate(Route.SETTINGS) },
                 onNewChat = chat::newChat,
                 onDraft = chat::setDraft,
@@ -70,7 +101,45 @@ fun SakuAiNavHost() {
                 onRun = chat::onRunButton,
             )
         }
-        composable(Route.MODELS) { ModelManagerScreen(setupState, onBack = { nav.popBackStack() }) }
-        composable(Route.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
+        composable(Route.MODELS) {
+            ModelManagerScreen(
+                state = modelsState,
+                options = listOf(setupState.recommended) + setupState.others,
+                onBack = { nav.popBackStack() },
+                onUse = models::use,
+                onDelete = models::delete,
+                onDeleteCopies = models::deleteCopies,
+                onDownload = models::download,
+                onCancel = models::cancelDownload,
+                onImport = models::import,
+                onChat = { openChat() },
+                onEngineTest = { nav.navigate(Route.ENGINE_TEST) },
+            )
+        }
+        composable(Route.ENGINE_TEST) {
+            val test: EngineTestViewModel = hiltViewModel()
+            val state by test.state.collectAsStateWithLifecycle()
+            EngineTestScreen(
+                state = state,
+                onBack = { nav.popBackStack() },
+                onImport = test::import,
+                onSelect = test::select,
+                onThreads = test::setThreads,
+                onPrompt = test::setPrompt,
+                onRun = test::run,
+                onStop = test::stop,
+            )
+        }
+        composable(Route.SETTINGS) {
+            val viewModel: SettingsViewModel = hiltViewModel()
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            SettingsScreen(
+                settings = settings,
+                limits = viewModel.limits,
+                onChange = viewModel::save,
+                onReset = viewModel::reset,
+                onBack = { nav.popBackStack() },
+            )
+        }
     }
 }

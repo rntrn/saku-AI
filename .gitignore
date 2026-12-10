@@ -1,7 +1,9 @@
 .gradle/
 .kotlin/
 build/
+.cxx/
 .idea/
 local.properties
 *.apk
 *.gguf
+dist/

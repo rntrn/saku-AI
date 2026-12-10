@@ -9,11 +9,21 @@ Panduan ini untuk Windows. Android Studio juga bisa dipakai: buka folder proyek 
 | JDK | 17 |
 | Android SDK Platform | 37.2 |
 | Build Tools | 37.0.0 |
-| NDK (mulai Fase 2) | r30 (30.0.16248370) |
-| CMake (mulai Fase 2) | 3.31.6 |
+| NDK | r30 (30.0.16248370) |
+| CMake | 3.31.6 |
 | Gradle | 9.9.3 (lewat wrapper) |
 
 Versi pustaka ada di [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
+
+## Kode llama.cpp
+
+llama.cpp adalah submodule Git. Bila folder `app/src/main/cpp/llama.cpp` kosong:
+
+```powershell
+git submodule update --init --depth 1
+```
+
+Build native pertama memakan beberapa menit.
 
 ## Menyiapkan alat
 

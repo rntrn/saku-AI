@@ -9,7 +9,7 @@ flowchart TD
     VM --> ENGINE["engine: LlmEngine"]
     VM --> DATA["data: katalog, chat, pengaturan"]
     VM --> DEVICE["device: ModelAdvisor"]
-    ENGINE -.Fase 2.-> LLAMA["llama.cpp lewat JNI"]
+    ENGINE --> LLAMA["llama.cpp lewat JNI"]
     DATA --> STORAGE["Storage HP"]
     DEVICE -.Fase 4.-> ANDROID["Sistem Android"]
 ```
@@ -21,24 +21,30 @@ Lapisan atas boleh memanggil lapisan bawah, tidak sebaliknya. Hanya `engine/` ya
 ```text
 app/src/main/
 ├── assets/            models.json, chipsets.json
+├── cpp/
+│   ├── CMakeLists.txt
+│   ├── llm_bridge.cpp  satu-satunya kode C++ milik kita
+│   └── llama.cpp/      submodule (v1.1.1), jangan diedit
 ├── java/com/ald/sakuai/
 │   ├── SakuAiApp.kt   titik awal Hilt
 │   ├── MainActivity.kt
-│   ├── engine/        LlmEngine (antarmuka)
-│   ├── device/        ModelAdvisor
-│   ├── data/model/    CatalogRepository
-│   ├── data/chat/     (Fase 3)
+│   ├── engine/        LlmEngine, LlamaEngine, LlamaNative, Utf8Stream, CpuThreads
+│   ├── device/        ModelAdvisor, DeviceStats
+│   ├── data/model/    CatalogRepository, LocalModels, ModelDownloader
+│   ├── data/settings/ SettingsRepository
+│   ├── data/chat/     Room: ChatDatabase, ChatRepository
 │   ├── data/settings/ (Fase 5)
-│   ├── domain/model/  ModelInfo, ChipInfo, DeviceProfile, Fit
-│   ├── domain/usecase/(Fase 3)
-│   ├── di/            (modul Hilt, bila diperlukan)
+│   ├── domain/        ChatStore, ThinkSplitter, Markdown, ModelFiles, Heat
+│   ├── domain/model/  ModelInfo, ChipInfo, DeviceProfile, Fit, ChatMessage
+│   ├── domain/usecase/SendMessage
+│   ├── di/            EngineModule, DataModule
 │   └── ui/
 │       ├── SakuAiNavHost.kt, SetupViewModel.kt, Format.kt
 │       ├── components/  tombol, chip, badge, kerangka layar
 │       ├── theme/       warna
-│       ├── welcome/  scan/  models/  chat/  settings/
+│       ├── welcome/  scan/  models/  chat/  settings/  bench/
 └── res/               ikon, logo, tema
-app/src/test/          unit test ModelAdvisor
+app/src/test/          unit test saran model, logika chat, helper mesin
 ```
 
 ## State
@@ -48,10 +54,11 @@ Setiap layar menerima state dan callback; layar tidak memegang logika.
 | ViewModel | Dipakai oleh | State |
 |---|---|---|
 | `SetupViewModel` | Kenali HP, Usulan model, Daftar model, judul Chat | profil HP, saran, progres unduh |
-| `ChatViewModel` | Chat | pesan, draf, mode Think, sedang menulis |
+| `ChatViewModel` | Chat | pesan, draf, mode Think, jawaban mengalir, statistik |
+| `EngineTestViewModel` | Uji mesin | file model, thread, jawaban, hasil ukur |
 
 `SetupViewModel` hidup selama Activity, sehingga semua layar melihat profil HP yang sama.
-Belum ada yang disimpan permanen: menutup aplikasi mengembalikan semuanya ke awal.
+Yang disimpan permanen: percakapan (Room) dan file model yang dipilih. Profil HP belum disimpan.
 
 ## Logika saran model
 
@@ -69,23 +76,65 @@ Belum ada yang disimpan permanen: menutup aplikasi mengembalikan semuanya ke awa
 
 Chip yang tidak dikenal dianggap kelas menengah dengan bandwidth 17,1 GB/s.
 
-## Rencana alur satu pesan (Fase 2–3)
+## Mesin AI
 
 ```mermaid
 sequenceDiagram
-    participant S as ChatScreen
-    participant V as ChatViewModel
-    participant E as LlmEngine
-    participant C as llama.cpp
-    S->>V: kirim teks
-    V->>E: generate(prompt)
-    E->>C: panggilan JNI
-    loop tiap token
-        C-->>E: callback
-        E-->>V: Flow of Token
-        V-->>S: teks bertambah
+    participant V as ViewModel
+    participant E as LlamaEngine
+    participant B as llm_bridge.cpp
+    V->>E: load(file, thread)
+    E->>B: nativeLoad
+    V->>E: generate(pertanyaan)
+    E->>B: nativeStart (membaca prompt)
+    loop sampai selesai atau Stop
+        E->>B: nativeNext
+        B-->>E: byte satu token
+        E-->>V: GenerationEvent.Token
     end
+    E-->>V: GenerationEvent.Done (statistik)
 ```
+
+- **Ditarik, bukan callback.** Kotlin meminta token satu per satu, sehingga pembatalan sederhana.
+- **Satu thread, satu kunci.** Semua panggilan native berurutan; hanya `stop()` boleh dari thread lain.
+- **Byte, bukan String.** Satu karakter bisa terpotong di antara dua token; `Utf8Stream` menyambungnya.
+- **Template chat** diambil dari file model (Jinja milik llama.cpp). Teks pengguna tidak pernah dibaca sebagai token khusus.
+- **CPU.** llama.cpp dibangun untuk beberapa tingkat ARM dan memilih yang cocok saat dijalankan.
+- **Thread** = jumlah core cepat (Pova 6 Pro: 2).
+- **Sampling** sementara tetap: top-k 40, top-p 0,9, temperature 0,7, konteks 4096.
+  Jawaban Chat maksimal 1024 token, Uji mesin 256.
+- **Belum ada:** input gambar atau suara, KleidiAI, foreground service.
+
+## Model di HP
+
+- **Dipakai di tempatnya:** folder aplikasi, dan folder Download bila diizinkan. Tidak ada salinan baru.
+- **Salinan ganda** (nama dan ukuran sama) tampil sekali, dengan tombol untuk menghapus sisanya.
+- **Tidak diunduh dua kali:** model katalog dikenali dari ukuran byte yang persis.
+- **Unduhan** memakai `DownloadManager` Android, satu per satu. File baru bernama `.gguf` setelah SHA-256 cocok.
+- **Ganti model:** yang lama dihapus setelah yang baru selesai, bukan sebelumnya.
+- **RAM:** model lebih besar dari 65% RAM ditolak sebelum dimuat, karena Android akan mematikan aplikasi.
+
+## Panas dan pengaturan
+
+- Suhu diperiksa tiap 5 detik **saat menulis**, dari suhu baterai dan status termal Android.
+- Di atas batas: thread dipotong setengah. 2 derajat lebih panas: menulis dijeda, lalu lanjut sendiri.
+- Tombol Stop tetap bekerja selama jeda.
+- Suhu CPU tidak tersedia untuk aplikasi Android, jadi dipakai suhu baterai. HP yang tidak melaporkannya
+  hanya mengandalkan status termal Android.
+- Mengubah thread atau panjang konteks berarti model dimuat ulang; temperature tidak.
+- Pengaturan disimpan di SharedPreferences, bukan DataStore seperti rencana awal: satu file kecil,
+  tanpa dependensi tambahan.
+
+## Alur satu pesan chat
+
+1. `ChatViewModel` memuat file model bila belum termuat.
+2. `SendMessage` menyimpan pertanyaan, lalu mengirim riwayat percakapan ke `LlmEngine`.
+3. Bila riwayat tidak muat di konteks, pesan paling lama tidak ikut dikirim.
+4. `ThinkSplitter` memisahkan pemikiran model dari jawaban; pemikiran tidak dikirim kembali ke model.
+5. Jawaban disimpan saat selesai, saat Stop, atau bila layar ditutup di tengah jalan.
+
+Aplikasi menampilkan percakapan terbaru. Percakapan lama tetap tersimpan, tetapi **daftar riwayat belum ada**
+karena belum didesain. Teks jawaban hanya mengenali blok kode; huruf tebal dan daftar tampil apa adanya.
 
 ## Keputusan desain
 

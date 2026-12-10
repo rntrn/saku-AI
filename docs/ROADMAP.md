@@ -6,8 +6,10 @@ Dikerjakan berurutan; tiap fase menghasilkan sesuatu yang bisa dijalankan di HP.
 |---|---|---|---|
 | 0 | Pasang PocketPal AI atau ChatterUI, jalankan Qwen3.5-2B dan 4B | Kecepatan nyata tercatat di BENCHMARK.md | Belum |
 | 1 | Struktur proyek, layar, navigasi | APK terbangun | Selesai (belum diuji di HP) |
-| 2 | llama.cpp sebagai submodule, `llm_bridge.cpp`, implementasi `LlmEngine` | Token tercetak dari model lokal | Belum |
-| 3 | Chat dengan token mengalir, Stop, statistik, riwayat Room | Percakapan tersimpan | Belum |
+| 2 | llama.cpp sebagai submodule, `llm_bridge.cpp`, implementasi `LlmEngine` | Token tercetak dari model lokal | Kode terbangun, belum diuji di HP |
+| 3 | Chat dengan token mengalir, Stop, statistik, riwayat Room | Percakapan tersimpan | Kode terbangun, belum diuji di HP |
+| Pengaturan dan proteksi panas | Kode terbangun, belum diuji di HP |
+| Unduh, pilih, hapus model | Kode terbangun, belum diuji di HP (DeviceScanner belum dibuat) |
 | 4 | `DeviceScanner`, unduh dari Hugging Face dengan checksum | Model terunduh dan aktif | Belum |
 | 5 | Pengaturan, mode Think, proteksi panas, font, uji di HP 8 GB | Siap dipakai harian | Belum |
 

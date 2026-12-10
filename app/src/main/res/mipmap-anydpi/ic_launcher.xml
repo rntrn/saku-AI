@@ -3,4 +3,8 @@
     <foreground>
         <inset android:drawable="@drawable/logo_saku" android:inset="17%" />
     </foreground>
+    <!-- Android 13+ "themed icons": the launcher paints this in the user's own colours. -->
+    <monochrome>
+        <inset android:drawable="@drawable/ic_logo_mono" android:inset="22%" />
+    </monochrome>
 </adaptive-icon>

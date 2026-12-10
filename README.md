@@ -10,13 +10,13 @@ Chat AI di Android yang dirancang untuk berjalan 100% offline.
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3FB7EC?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7C6CF2?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-46C8F0?logo=jetpackcompose&logoColor=white)
-![Status](https://img.shields.io/badge/status-Fase%201%3A%20kerangka-FF8F66)
+![Status](https://img.shields.io/badge/status-Fase%205%3A%20poles-FF8F66)
 
 </div>
 
 > [!IMPORTANT]
-> **Proyek ini baru di Fase 1.** Tampilan dan alur sudah bisa dicoba, tetapi **mesin AI belum dipasang**.
-> Data HP, unduhan model, jawaban chat, dan angka statistik masih contoh.
+> **Proyek ini di Fase 5.** Chat, unduhan model, pengaturan, dan proteksi panas sudah jalan.
+> Chat sudah diuji di HP; pengaturan dan proteksi panas **belum**. Scan spesifikasi HP masih contoh.
 
 ## Tampilan
 
@@ -24,7 +24,7 @@ Chat AI di Android yang dirancang untuk berjalan 100% offline.
 |:---:|:---:|:---:|:---:|
 | <img src="docs/images/sambutan.png" width="200" alt="Layar sambutan"> | <img src="docs/images/kenali-hp.png" width="200" alt="Layar kenali HP"> | <img src="docs/images/usulan-model.png" width="200" alt="Layar usulan model"> | <img src="docs/images/chat.png" width="200" alt="Layar chat"> |
 
-<sub>Dirender dari kode Compose di PC, bukan foto dari HP.</sub>
+<sub>Dirender dari kode Compose di PC dengan isi contoh, bukan foto dari HP.</sub>
 
 ## Gagasan
 
@@ -65,7 +65,7 @@ Semua model memakai kuantisasi Q4. Detailnya ada di [docs/MODELS.md](docs/MODELS
 Siapkan JDK 17 dan Android SDK (langkah lengkap di [docs/BUILD.md](docs/BUILD.md)), lalu di PowerShell:
 
 ```powershell
-git clone https://github.com/rntrn/saku-AI.git
+git clone --recurse-submodules https://github.com/rntrn/saku-AI.git
 ```
 
 ```powershell
@@ -76,16 +76,37 @@ cd saku-AI
 .\build.ps1
 ```
 
-APK ada di `app\build\outputs\apk\debug\app-debug.apk`.
+APK ada di `app\build\outputs\apk\debug\app-debug.apk` (hanya untuk HP ARM 64-bit).
+
+## Pengaturan
+
+Ketuk ikon geser di kanan atas Chat.
+
+| Pilihan | Artinya |
+|---|---|
+| Thread CPU | Otomatis memakai core cepat HP. Lebih banyak belum tentu lebih cepat. |
+| Panjang konteks | Seberapa banyak percakapan yang diingat. Lebih panjang memakai RAM lebih banyak. |
+| Gaya jawaban | Tepat untuk fakta dan kode, Kreatif untuk ide. |
+| Batas suhu | Di atas batas, menulis diperlambat; 2 derajat lagi, dijeda sampai HP dingin. |
+
+## Memakai model
+
+- **Belum punya model:** buka aplikasi → Mulai → **Unduh & aktifkan**, atau pilih di layar **Model**.
+- **Sudah mengunduh lewat browser:** tekan **Cari di folder Download**. File dipakai di tempatnya, tanpa disalin.
+  Ini memerlukan izin Android "akses semua file"; boleh tidak diberikan.
+- **Lebih dari satu model:** ketuk nama model di Chat → **Pakai** atau **Hapus**.
+
+Internet hanya dipakai untuk mengunduh model (dari [unsloth](https://huggingface.co/unsloth) di Hugging Face,
+diperiksa dengan SHA-256). Chat berjalan offline.
 
 ## Peta jalan
 
 - [ ] **Fase 0** — Ukur kecepatan nyata di HP dengan aplikasi yang sudah ada
 - [x] **Fase 1** — Kerangka proyek dan layar
-- [ ] **Fase 2** — Mesin llama.cpp lewat JNI
-- [ ] **Fase 3** — Chat dengan token mengalir dan riwayat
+- [ ] **Fase 2** — Mesin llama.cpp lewat JNI *(kode selesai dan terbangun, menunggu uji di HP)*
+- [ ] **Fase 3** — Chat dengan token mengalir dan riwayat *(kode selesai, menunggu uji di HP)*
 - [ ] **Fase 4** — Scan HP asli dan unduh model
-- [ ] **Fase 5** — Pengaturan, mode Think, proteksi panas
+- [ ] **Fase 5** — Pengaturan, mode Think, proteksi panas, ikon *(kode selesai, menunggu uji di HP)*
 
 Rinciannya di [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -102,8 +123,9 @@ Rinciannya di [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Teknologi
 
-Kotlin · Jetpack Compose · Material 3 · Hilt · Coroutines/Flow · kotlinx.serialization · Gradle.
-Direncanakan: llama.cpp (NDK + CMake), Room, DataStore, WorkManager, OkHttp.
+Kotlin · Jetpack Compose · Material 3 · Hilt · Coroutines/Flow · kotlinx.serialization · Gradle ·
+Room · [llama.cpp](https://github.com/ggml-org/llama.cpp) v1.1.1 (NDK + CMake).
+Direncanakan: DataStore, WorkManager, OkHttp.
 
 ## Lisensi
 

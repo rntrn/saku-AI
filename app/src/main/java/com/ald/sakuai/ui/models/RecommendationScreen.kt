@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
@@ -19,13 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ald.sakuai.R
-import com.ald.sakuai.ui.DownloadPhase
+import com.ald.sakuai.domain.InstalledModel
+import com.ald.sakuai.domain.model.ModelInfo
 import com.ald.sakuai.ui.SetupState
 import com.ald.sakuai.ui.color
 import com.ald.sakuai.ui.components.Badge
 import com.ald.sakuai.ui.components.Heading
 import com.ald.sakuai.ui.components.PrimaryButton
-import com.ald.sakuai.ui.components.QuietButton
 import com.ald.sakuai.ui.components.ScreenScaffold
 import com.ald.sakuai.ui.components.StatTile
 import com.ald.sakuai.ui.components.TopBar
@@ -35,22 +39,51 @@ import com.ald.sakuai.ui.speed
 import com.ald.sakuai.ui.theme.Saku
 
 @Composable
-fun RecommendationScreen(state: SetupState, onBack: () -> Unit, onDownload: () -> Unit, onChat: () -> Unit) {
+fun RecommendationScreen(
+    state: SetupState,
+    models: ModelsState,
+    onBack: () -> Unit,
+    onUse: (InstalledModel) -> Unit,
+    onDownload: (ModelInfo, Boolean) -> Unit,
+    onCancel: () -> Unit,
+    onManage: () -> Unit,
+    onChat: () -> Unit,
+) {
     val best = state.recommended
     val size = best.model.sizeGb ?: best.model.readGb
+    val found = models.find(best.model)
+    // What can be used right away: the suggested model if present, else the one in use.
+    val ready = found ?: models.active
+    var asking by remember { mutableStateOf(false) }
+
     ScreenScaffold(
         footer = {
-            when (state.phase) {
-                DownloadPhase.IDLE -> PrimaryButton("Unduh & aktifkan (${gb(size)})", onClick = onDownload)
-                DownloadPhase.DOWNLOADING -> QuietButton("Jeda unduhan", onDownload)
-                DownloadPhase.PAUSED -> PrimaryButton("Lanjutkan unduhan", onClick = onDownload)
-                DownloadPhase.READY -> PrimaryButton("Model aktif · Mulai chat", SolidColor(Saku.Green), onClick = onChat)
+            when {
+                ready != null -> {
+                    PrimaryButton("Pakai ${models.name(ready)} · Mulai chat", SolidColor(Saku.Green)) {
+                        onUse(ready)
+                        onChat()
+                    }
+                    Text("Sudah ada di HP, tidak perlu unduh", Modifier.padding(top = 8.dp), color = Saku.TextFaint, fontSize = 12.sp)
+                    if (found == null && models.download == null) {
+                        TextButton(onClick = { asking = true }) { Text("Unduh ${best.model.name} (${gb(size)})") }
+                    }
+                }
+                models.download == null -> {
+                    PrimaryButton("Unduh & aktifkan (${gb(size)})") { onDownload(best.model, false) }
+                    Text("Sebaiknya pakai Wi-Fi", Modifier.padding(top = 8.dp), color = Saku.TextFaint, fontSize = 12.sp)
+                }
+                else -> Text("Unduhan tetap berjalan bila aplikasi ditutup.", color = Saku.TextFaint, fontSize = 12.sp)
             }
-            Text("Fase 1: unduhan masih simulasi", Modifier.padding(top = 10.dp), color = Saku.TextFaint, fontSize = 12.sp)
         },
     ) {
         TopBar("Langkah 2 dari 3", R.drawable.ic_back, onBack)
         Heading("Usulan untuk HP Anda", "Satu model serba bisa: chat, kode, ringkasan, dan membaca gambar.")
+
+        models.message?.let { Text(it, Modifier.padding(top = 8.dp), color = Saku.Amber, fontSize = 13.sp) }
+        models.download?.let {
+            Column(Modifier.padding(top = 14.dp)) { DownloadCard(it, onCancel) }
+        }
 
         val shape = RoundedCornerShape(20.dp)
         Column(
@@ -83,26 +116,18 @@ fun RecommendationScreen(state: SetupState, onBack: () -> Unit, onDownload: () -
                     )
                 }
             }
-            if (state.phase != DownloadPhase.IDLE) {
-                LinearProgressIndicator(
-                    progress = { state.percent / 100f },
-                    modifier = Modifier.padding(top = 14.dp).fillMaxWidth(),
-                    color = Saku.Violet,
-                    trackColor = Saku.Line,
-                )
-                Row(Modifier.padding(top = 6.dp)) {
-                    Text(
-                        if (state.phase == DownloadPhase.READY) "Selesai" else "${gb(size * state.percent / 100)} dari ${gb(size)}",
-                        Modifier.weight(1f), color = Saku.TextMuted, fontSize = 12.sp,
-                    )
-                    Text("${state.percent}%", color = Saku.TextMuted, fontSize = 12.sp)
-                }
-            }
+        }
+
+        if (ready == null && !models.canReadDownloads) {
+            Column(Modifier.padding(top = 12.dp)) { ScanDownloadsCard() }
         }
 
         Text("Pilihan lain", Modifier.padding(top = 20.dp), color = Saku.TextSoft, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.others.forEach { ModelRow(it, best.tokensPerSecond) }
         }
+        TextButton(onClick = onManage) { Text("Kelola & unduh model lain", color = Saku.Lavender) }
     }
+
+    if (asking) AddOrReplaceDialog(models, best.model, onDownload = { onDownload(best.model, it) }) { asking = false }
 }

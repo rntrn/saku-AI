@@ -11,6 +11,8 @@ Semua angka di bawah adalah **estimasi** dari desain teknis, belum diukur.
 | Gemma 4 E2B | Google | ✓ | ✓ | belum dicek | belum dicek | ±6–8 | Suara dan cepat |
 | Gemma 4 E4B | Google | ✓ | ✓ | belum dicek | belum dicek | ±3–4 | Input suara |
 
+llama.cpp v1.1.1 yang dipakai sudah berisi arsitektur `qwen35` dan `gemma4`.
+
 Qwen4-35B-A3B tidak didukung di HP acuan dan belum ada di katalog.
 
 ## `models.json`

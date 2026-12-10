@@ -22,9 +22,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,77 +48,103 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ald.sakuai.R
+import com.ald.sakuai.domain.Segment
+import com.ald.sakuai.domain.segments
 import com.ald.sakuai.ui.components.IconSquare
+import com.ald.sakuai.ui.components.PrimaryButton
 import com.ald.sakuai.ui.theme.Saku
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
 fun ChatScreen(
     state: ChatState,
-    modelName: String,
     onModels: () -> Unit,
+    onPickModel: () -> Unit,
     onSettings: () -> Unit,
     onNewChat: () -> Unit,
     onDraft: (String) -> Unit,
     onThink: () -> Unit,
     onRun: () -> Unit,
 ) {
+    // Keep the screen on while an answer is written: Android slows the CPU down when it is off.
+    val view = LocalView.current
+    DisposableEffect(state.running) {
+        view.keepScreenOn = state.running
+        onDispose { view.keepScreenOn = false }
+    }
+
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Image(painterResource(R.drawable.logo_saku), contentDescription = null, modifier = Modifier.size(34.dp))
             Column(Modifier.weight(1f)) {
                 Text("Saku AI", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
-                    "$modelName · Q4 ▾", Modifier.clickable(onClick = onModels),
+                    "${state.modelName ?: "Belum ada model"} ▾", Modifier.clickable(onClick = onModels),
                     color = Saku.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             IconSquare(R.drawable.ic_add, "Chat baru", onClick = onNewChat)
             IconSquare(R.drawable.ic_tune, "Pengaturan", onClick = onSettings)
         }
 
-        StatsBar()
+        StatsBar(state.stats)
 
-        // reverseLayout keeps the newest message in view.
+        // reverseLayout keeps the newest text in view.
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
             reverseLayout = true,
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
         ) {
-            if (state.running) {
-                item { Text("Contoh tampilan saat menulis (Fase 1)", Modifier.padding(start = 38.dp), color = Saku.TextFaint, fontSize = 12.sp) }
+            state.error?.let { item(key = "error") { Text(it, color = Saku.Coral, fontSize = 13.sp) } }
+            state.streaming?.let { item(key = "streaming") { AnswerBubble(it.answer, it.reasoning, it.status) } }
+            items(state.messages.asReversed(), key = { it.id }) {
+                if (it.fromUser) UserBubble(it.text) else AnswerBubble(it.text, it.reasoning)
             }
-            items(state.messages.asReversed()) { if (it.fromUser) UserBubble(it.text) else AnswerBubble(it) }
         }
 
-        InputBar(state, onDraft, onThink, onRun)
+        if (state.modelName == null) {
+            Text(
+                "Pilih dulu file model (.gguf) yang sudah ada di HP.",
+                Modifier.padding(bottom = 8.dp), color = Saku.TextMuted, fontSize = 13.sp,
+            )
+            PrimaryButton("Pilih file model", onClick = onPickModel)
+        } else {
+            InputBar(state, onDraft, onThink, onRun)
+        }
     }
 }
 
-/** Sample numbers until the engine reports real ones (Fase 3). */
+private fun whole(value: Double) = value.roundToInt().toString()
+
 @Composable
-private fun StatsBar() {
+private fun StatsBar(stats: LiveStats) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier.padding(top = 12.dp).fillMaxWidth().clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Stat("BACA", "28", "tok/s", Saku.Cyan, Modifier.weight(1f))
-        Stat("TULIS", "4,1", "tok/s", Saku.Lavender, Modifier.weight(1f))
-        Stat("RAM", "3,3", "GB", Saku.Text, Modifier.weight(1f))
-        Stat("SUHU", "39", "°C", Saku.Amber, Modifier.weight(1f))
+        Stat("BACA", stats.readTokensPerSecond?.let(::whole), "tok/s", Saku.Cyan, Modifier.weight(1f))
+        Stat("TULIS", stats.writeTokensPerSecond?.let(::decimal), "tok/s", Saku.Lavender, Modifier.weight(1f))
+        Stat("RAM", stats.ramGb?.let(::decimal), "GB", Saku.Text, Modifier.weight(1f))
+        Stat("SUHU", stats.celsius?.let(::whole), "°C", Saku.Amber, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun Stat(label: String, value: String, unit: String, color: Color, modifier: Modifier) {
+private fun Stat(label: String, value: String?, unit: String, color: Color, modifier: Modifier) {
     Column(modifier) {
         Text(label, color = Saku.TextMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
         Row {
-            Text(value, Modifier.alignByBaseline(), color = color, fontFamily = FontFamily.Monospace, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                value ?: "–", Modifier.alignByBaseline(), color = color,
+                fontFamily = FontFamily.Monospace, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            )
             Text(" $unit", Modifier.alignByBaseline(), color = Saku.TextMuted, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
         }
     }
@@ -120,23 +153,48 @@ private fun Stat(label: String, value: String, unit: String, color: Color, modif
 @Composable
 private fun UserBubble(text: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Text(
-            text,
-            Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
-                .background(Saku.Violet).padding(horizontal = 14.dp, vertical = 12.dp),
-            color = Color.White, fontSize = 15.sp, lineHeight = 21.sp,
-        )
+        SelectionContainer {
+            Text(
+                text,
+                Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
+                    .background(Saku.Violet).padding(horizontal = 14.dp, vertical = 12.dp),
+                color = Color.White, fontSize = 15.sp, lineHeight = 21.sp,
+            )
+        }
     }
 }
 
 @Composable
-private fun AnswerBubble(message: ChatMessage) {
+private fun AnswerBubble(text: String, reasoning: String, status: String? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Image(painterResource(R.drawable.logo_saku), contentDescription = null, modifier = Modifier.size(28.dp))
         Column(Modifier.weight(1f)) {
-            Text(message.text, fontSize = 15.sp, lineHeight = 22.sp)
-            message.code?.let { CodeBlock(message.language, it) }
+            if (reasoning.isNotEmpty()) Reasoning(reasoning)
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    segments(text).forEach {
+                        when (it) {
+                            is Segment.Text -> Text(it.text, fontSize = 15.sp, lineHeight = 22.sp)
+                            is Segment.Code -> CodeBlock(it.language, it.code)
+                        }
+                    }
+                }
+            }
+            status?.let { Text(it, Modifier.padding(top = 8.dp), color = Saku.TextFaint, fontSize = 12.sp) }
         }
+    }
+}
+
+/** Closed by default; the answer matters more than how the model got there. */
+@Composable
+private fun Reasoning(text: String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.padding(bottom = 6.dp)) {
+        Text(
+            if (open) "Pemikiran ▾" else "Pemikiran ▸", Modifier.clickable { open = !open }.padding(vertical = 4.dp),
+            color = Saku.TextFaint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        )
+        if (open) Text(text, color = Saku.TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
     }
 }
 
@@ -145,7 +203,7 @@ private fun CodeBlock(language: String, code: String) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape).background(Saku.CodeBackground).border(1.dp, Saku.Line, shape)) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(Saku.CodeBackground).border(1.dp, Saku.Line, shape)) {
         Row(
             Modifier.fillMaxWidth().background(Saku.Card).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

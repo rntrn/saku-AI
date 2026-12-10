@@ -1,7 +1,6 @@
 package com.ald.sakuai.ui
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.ald.sakuai.data.model.CatalogRepository
 import com.ald.sakuai.device.ModelAdvisor
 import com.ald.sakuai.domain.model.ChipClass
@@ -10,14 +9,8 @@ import com.ald.sakuai.domain.model.Fit
 import com.ald.sakuai.domain.model.ModelInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-
-enum class DownloadPhase { IDLE, DOWNLOADING, PAUSED, READY }
 
 data class ModelOption(val model: ModelInfo, val fit: Fit, val tokensPerSecond: Double)
 
@@ -28,13 +21,11 @@ data class SetupState(
     val aiClass: Int,
     val recommended: ModelOption,
     val others: List<ModelOption>,
-    val phase: DownloadPhase = DownloadPhase.IDLE,
-    val percent: Int = 0,
 )
 
 /**
- * Shared by the setup screens, the chat header and the model list.
- * Fase 1: the phone is a fixed sample (real scan in Fase 4) and the download is simulated.
+ * The phone profile behind the suggestion, shared by the setup and model screens.
+ * The phone is still a fixed sample; the real scan is Fase 4.
  */
 @HiltViewModel
 class SetupViewModel @Inject constructor(
@@ -46,8 +37,6 @@ class SetupViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(stateFor(sample, manual = false))
     val state = _state.asStateFlow()
-
-    private var download: Job? = null
 
     fun setBrand(brand: String) = changeProfile(_state.value.profile.copy(chipBrand = brand))
 
@@ -67,30 +56,7 @@ class SetupViewModel @Inject constructor(
 
     fun setRam(ramGb: Int) = changeProfile(_state.value.profile.copy(ramGb = ramGb))
 
-    fun toggleDownload() {
-        when (_state.value.phase) {
-            DownloadPhase.IDLE, DownloadPhase.PAUSED -> startDownload()
-            DownloadPhase.DOWNLOADING -> {
-                download?.cancel()
-                _state.update { it.copy(phase = DownloadPhase.PAUSED) }
-            }
-            DownloadPhase.READY -> Unit
-        }
-    }
-
-    private fun startDownload() {
-        _state.update { it.copy(phase = DownloadPhase.DOWNLOADING) }
-        download = viewModelScope.launch {
-            while (_state.value.percent < 100) {
-                delay(160)
-                _state.update { it.copy(percent = (it.percent + 4).coerceAtMost(100)) }
-            }
-            _state.update { it.copy(phase = DownloadPhase.READY) }
-        }
-    }
-
     private fun changeProfile(profile: DeviceProfile) {
-        download?.cancel()
         _state.value = stateFor(profile, manual = true)
     }
 
