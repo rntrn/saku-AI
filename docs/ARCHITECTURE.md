@@ -185,3 +185,12 @@ karena belum didesain. Teks jawaban hanya mengenali blok kode; huruf tebal dan d
 | Saran dari tabel, aturan 50% RAM / 3 tok/s hanya untuk label | Aturan dan tabel tidak selalu sepakat (contoh: 9B butuh 6,3 GB, di atas 50% dari 12 GB). |
 | Ambang "Tidak muat" 65% | Asumsi awal; perlu diuji di HP. |
 | Memakai llama.cpp yang sudah ada | Lebih matang daripada menulis engine sendiri. |
+
+## Font
+
+- `res/font/plus_jakarta_sans.ttf` dan `res/font/jetbrains_mono.ttf` adalah font variabel
+  (satu file mencakup semua ketebalan), diambil apa adanya dari repo resmi Google Fonts.
+- `Theme.kt` membaca tiap ketebalan lewat `FontVariation.Settings`, jadi tidak perlu
+  file terpisah per Regular/SemiBold/Bold/ExtraBold.
+- `SakuTheme` menaruh `Saku.Sans` sebagai `LocalTextStyle` default, jadi `Text()` di mana pun
+  memakainya tanpa perlu diset satu-satu; blok kode dan statistik memakai `Saku.Mono` secara eksplisit.

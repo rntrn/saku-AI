@@ -42,5 +42,6 @@ Tombol utama memakai gradasi `#3FB7EC → #7C6CF2 → #F0836A`.
 
 ## Tipografi
 
-Desain memakai **Plus Jakarta Sans** dan **JetBrains Mono**. Keduanya belum dipasang;
-sementara memakai font sistem.
+Desain memakai **Plus Jakarta Sans** (teks biasa) dan **JetBrains Mono** (kode, statistik),
+diunduh dari [Google Fonts](https://github.com/google/fonts) (lisensi SIL OFL, lihat `licenses/`)
+sebagai font variabel di `res/font/`, dibaca lewat `Saku.Sans` dan `Saku.Mono` di `Theme.kt`.

@@ -53,7 +53,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -159,9 +158,9 @@ private fun Stat(label: String, value: String?, unit: String, color: Color, modi
         Row {
             Text(
                 value ?: "–", Modifier.alignByBaseline(), color = color,
-                fontFamily = FontFamily.Monospace, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                fontFamily = Saku.Mono, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
-            Text(" $unit", Modifier.alignByBaseline(), color = Saku.TextMuted, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
+            Text(" $unit", Modifier.alignByBaseline(), color = Saku.TextMuted, fontFamily = Saku.Mono, fontSize = 10.5.sp)
         }
     }
 }
@@ -236,7 +235,7 @@ private fun CodeBlock(language: String, code: String) {
             Modifier.fillMaxWidth().background(Saku.Card).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(language, Modifier.weight(1f), color = Saku.TextMuted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            Text(language, Modifier.weight(1f), color = Saku.TextMuted, fontFamily = Saku.Mono, fontSize = 12.sp)
             Text(
                 "Salin",
                 Modifier.clip(RoundedCornerShape(8.dp)).background(Saku.Tile)
@@ -247,7 +246,7 @@ private fun CodeBlock(language: String, code: String) {
                 fontSize = 12.sp, fontWeight = FontWeight.Bold,
             )
         }
-        Text(code, Modifier.padding(12.dp), color = Saku.CodeText, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, lineHeight = 19.sp)
+        Text(code, Modifier.padding(12.dp), color = Saku.CodeText, fontFamily = Saku.Mono, fontSize = 12.5.sp, lineHeight = 19.sp)
     }
 }
 
