@@ -1,6 +1,7 @@
 package com.ald.sakuai.domain
 
 import com.ald.sakuai.domain.model.ChatMessage
+import com.ald.sakuai.domain.model.ChatSummary
 import com.ald.sakuai.domain.usecase.AnswerUpdate
 import com.ald.sakuai.domain.usecase.SendMessage
 import com.ald.sakuai.engine.ChatTurn
@@ -21,6 +22,10 @@ private class MemoryStore : ChatStore {
     override suspend fun messages(chatId: Long) = saved.filter { it.chatId == chatId }
     override suspend fun latestChatId() = saved.maxOfOrNull { it.chatId }
     override suspend fun save(message: ChatMessage) = message.copy(id = saved.size + 1L).also { saved += it }
+    override suspend fun summaries(): List<ChatSummary> = saved.groupBy { it.chatId }.map { (chatId, messages) ->
+        ChatSummary(chatId, messages.first().text, messages.first().attachmentName, 0L, messages.size)
+    }
+    override suspend fun delete(chatId: Long) { saved.removeAll { it.chatId == chatId } }
 }
 
 private class FakeEngine(private val pieces: List<String>, private val thinking: Boolean = false) : LlmEngine {

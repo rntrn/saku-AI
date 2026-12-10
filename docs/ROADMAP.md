@@ -2,19 +2,22 @@
 
 Dikerjakan berurutan; tiap fase menghasilkan sesuatu yang bisa dijalankan di HP.
 
-| Fase | Pekerjaan | Selesai bila | Status |
-|---|---|---|---|
-| 0 | Pasang PocketPal AI atau ChatterUI, jalankan Qwen3.5-2B dan 4B | Kecepatan nyata tercatat di BENCHMARK.md | Belum |
-| 1 | Struktur proyek, layar, navigasi | APK terbangun | Selesai (belum diuji di HP) |
-| 2 | llama.cpp sebagai submodule, `llm_bridge.cpp`, implementasi `LlmEngine` | Token tercetak dari model lokal | Kode terbangun, belum diuji di HP |
-| 3 | Chat dengan token mengalir, Stop, statistik, riwayat Room | Percakapan tersimpan | Kode terbangun, belum diuji di HP |
-| Bicara (STT) dan baca jawaban (TTS) | Kode terbangun, belum diuji di HP |
-| Baca file PDF, Word, teks | Kode terbangun, PDF diuji di PC, belum diuji di HP |
-| Scan HP asli | Kode terbangun, belum diuji di HP |
-| Pengaturan dan proteksi panas | Kode terbangun, belum diuji di HP |
-| Unduh, pilih, hapus model | Kode terbangun, belum diuji di HP (DeviceScanner belum dibuat) |
-| 4 | `DeviceScanner`, unduh dari Hugging Face dengan checksum | Model terunduh dan aktif | Belum |
-| 5 | Pengaturan, mode Think, proteksi panas, font, uji di HP 8 GB | Siap dipakai harian | Belum |
+| Fase | Pekerjaan | Status |
+|---|---|---|
+| 0 | Bandingkan dengan PocketPal AI / ChatterUI untuk kecepatan nyata di BENCHMARK.md | **Belum** |
+| 1 | Struktur proyek, layar, navigasi | Selesai, diuji di HP |
+| 2 | llama.cpp sebagai submodule, `llm_bridge.cpp`, `LlmEngine` | Selesai, diuji di HP |
+| 3 | Chat dengan token mengalir, Stop, statistik, riwayat Room | Selesai, diuji di HP |
+| 4 | Unduh dari Hugging Face dengan checksum, pilih/hapus model, `DeviceScanner` | Selesai, belum diuji di HP |
+| 5 | Pengaturan, mode Think, proteksi panas | Selesai, belum diuji di HP |
+| 6 | Scan HP asli (ganti data contoh Tecno) | Selesai, **belum diuji di HP** |
+| 7 | Baca file PDF, Word, teks di Chat | Selesai, PDF diuji di PC, **belum diuji di HP** |
+| 8 | Bicara (STT) dan baca jawaban (TTS) | Selesai, **belum diuji di HP** |
+| 9 | Riwayat chat: daftar, buka lagi, hapus | Selesai, **belum diuji di HP** |
+
+Di luar desain asli (diminta belakangan): baca file, suara, riwayat chat. Font desain
+(Plus Jakarta Sans, JetBrains Mono) dan dukungan gambar/kamera masih belum dikerjakan
+dan tidak direncanakan kecuali diminta.
 
 ## Risiko
 

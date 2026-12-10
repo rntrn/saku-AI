@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.ald.sakuai.ui.bench.EngineTestScreen
 import com.ald.sakuai.ui.bench.EngineTestViewModel
+import com.ald.sakuai.ui.chat.ChatHistoryScreen
 import com.ald.sakuai.ui.chat.ChatScreen
 import com.ald.sakuai.ui.chat.ChatViewModel
 import com.ald.sakuai.ui.models.ModelManagerScreen
@@ -27,6 +28,7 @@ private object Route {
     const val SCAN = "scan"
     const val RECOMMEND = "recommend"
     const val CHAT = "chat"
+    const val HISTORY = "history"
     const val MODELS = "models"
     const val SETTINGS = "settings"
     const val ENGINE_TEST = "engine-test"
@@ -41,6 +43,10 @@ fun SakuAiNavHost() {
 
     val models: ModelsViewModel = hiltViewModel()
     val modelsState by models.state.collectAsStateWithLifecycle()
+    // Scoped to the activity too, so the history screen can switch the same conversation.
+    val chat: ChatViewModel = hiltViewModel()
+    val chatState by chat.state.collectAsStateWithLifecycle()
+    val chatHistory by chat.chatHistory.collectAsStateWithLifecycle()
     // Files can be added or removed outside the app, and permission granted in Android settings.
     LifecycleResumeEffect(Unit) {
         models.refresh()
@@ -89,11 +95,9 @@ fun SakuAiNavHost() {
             )
         }
         composable(Route.CHAT) {
-            val chat: ChatViewModel = hiltViewModel()
-            val state by chat.state.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) { chat.refresh() }
             ChatScreen(
-                state = state,
+                state = chatState,
                 onModels = { nav.navigate(Route.MODELS) },
                 onPickModel = { nav.navigate(Route.MODELS) },
                 onSettings = { nav.navigate(Route.SETTINGS) },
@@ -104,7 +108,22 @@ fun SakuAiNavHost() {
                 onRemoveDocument = chat::removeDocument,
                 onMic = chat::toggleListening,
                 onStopSpeaking = chat::stopSpeaking,
+                onHistory = {
+                    chat.loadHistory()
+                    nav.navigate(Route.HISTORY)
+                },
                 onRun = chat::onRunButton,
+            )
+        }
+        composable(Route.HISTORY) {
+            ChatHistoryScreen(
+                chats = chatHistory,
+                onBack = { nav.popBackStack() },
+                onOpen = { id ->
+                    chat.openChat(id)
+                    nav.popBackStack()
+                },
+                onDelete = chat::deleteChat,
             )
         }
         composable(Route.MODELS) {

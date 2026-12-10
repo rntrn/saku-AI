@@ -10,13 +10,14 @@ Chat AI di Android yang dirancang untuk berjalan 100% offline.
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3FB7EC?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7C6CF2?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-46C8F0?logo=jetpackcompose&logoColor=white)
-![Status](https://img.shields.io/badge/status-Fase%208%3A%20suara-FF8F66)
+![Status](https://img.shields.io/badge/status-Fase%209%3A%20riwayat%20chat-FF8F66)
 
 </div>
 
 > [!IMPORTANT]
 > Chat, unduhan model, pengaturan, proteksi panas, dan scan HP asli sudah jalan.
-> Chat bisa membaca file PDF/Word/teks, bicara dengan suara, dan membacakan jawaban.
+> Chat bisa membaca file PDF/Word/teks, bicara dengan suara, membacakan jawaban, dan
+> menyimpan beberapa percakapan terpisah yang bisa dibuka lagi.
 > Chat sudah diuji di HP; sisanya **belum**.
 
 ## Tampilan
@@ -93,6 +94,12 @@ Ketuk ikon dokumen di sebelah tombol Think, lalu pilih filenya.
 Batas ukuran 20 MB. File yang lebih panjang dari jatah konteks dipotong, dan aplikasi
 memberi tahu bahwa hanya bagian awal yang terbaca. Isi file tidak disalin ke mana pun;
 yang tersimpan hanya di riwayat chat HP Anda.
+
+## Riwayat chat
+
+Ikon jam di Chat membuka daftar semua percakapan tersimpan, dengan cuplikan pesan
+pertama dan waktu terakhir dibalas. Ketuk salah satu untuk membukanya lagi;
+"Hapus" membuang percakapan itu permanen dari HP.
 
 ## Bicara dan dengar
 

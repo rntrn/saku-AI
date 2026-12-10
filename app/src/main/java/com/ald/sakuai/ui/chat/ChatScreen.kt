@@ -80,6 +80,7 @@ fun ChatScreen(
     onRemoveDocument: () -> Unit,
     onMic: () -> Unit,
     onStopSpeaking: () -> Unit,
+    onHistory: () -> Unit,
     onRun: () -> Unit,
 ) {
     // Keep the screen on while an answer is written: Android slows the CPU down when it is off.
@@ -103,6 +104,7 @@ fun ChatScreen(
             if (state.speaking) {
                 IconSquare(R.drawable.ic_speaker, "Hentikan bacaan", background = Saku.Violet, onClick = onStopSpeaking)
             }
+            IconSquare(R.drawable.ic_history, "Riwayat chat", onClick = onHistory)
             IconSquare(R.drawable.ic_add, "Chat baru", onClick = onNewChat)
             IconSquare(R.drawable.ic_tune, "Pengaturan", onClick = onSettings)
         }

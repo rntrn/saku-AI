@@ -11,3 +11,12 @@ data class ChatMessage(
     val attachment: String = "",
     val attachmentName: String = "",
 )
+
+/** One row in the history list: enough to show and open a past conversation. */
+data class ChatSummary(
+    val chatId: Long,
+    val preview: String,
+    val previewAttachment: String,
+    val updatedAt: Long,
+    val messageCount: Int,
+)

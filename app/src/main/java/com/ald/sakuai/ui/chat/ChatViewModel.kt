@@ -18,6 +18,7 @@ import com.ald.sakuai.domain.documentBudget
 import com.ald.sakuai.domain.Heat
 import com.ald.sakuai.domain.heatOf
 import com.ald.sakuai.domain.model.ChatMessage
+import com.ald.sakuai.domain.model.ChatSummary
 import com.ald.sakuai.domain.usecase.AnswerUpdate
 import com.ald.sakuai.domain.usecase.SendMessage
 import com.ald.sakuai.engine.CpuThreads
@@ -89,15 +90,49 @@ class ChatViewModel @Inject constructor(
     val state = _state.asStateFlow()
 
     private var chatId = 1L
+    /** The highest chat id ever used, so "Chat baru" never reuses one from history. */
+    private var maxChatId = 0L
     private var job: Job? = null
 
     /** True once the engine is reading or writing, so Stop must go to the engine. */
     private var generating = false
 
     private val history = viewModelScope.launch {
-        chatId = store.latestChatId() ?: 1L
+        maxChatId = store.latestChatId() ?: 1L
+        chatId = maxChatId
         val messages = store.messages(chatId)
         _state.update { it.copy(messages = messages) }
+    }
+
+    private val _chatHistory = MutableStateFlow<List<ChatSummary>>(emptyList())
+    val chatHistory = _chatHistory.asStateFlow()
+
+    fun loadHistory() {
+        viewModelScope.launch { _chatHistory.update { store.summaries() } }
+    }
+
+    /** Opens a past conversation; a chat currently being answered is left running underneath. */
+    fun openChat(id: Long) {
+        if (id == chatId) return
+        listenJob?.cancel()
+        chatId = id
+        if (id > maxChatId) maxChatId = id
+        viewModelScope.launch {
+            val messages = store.messages(chatId)
+            _state.update { it.copy(messages = messages, draft = "", document = null, error = null) }
+        }
+    }
+
+    fun deleteChat(id: Long) {
+        viewModelScope.launch {
+            store.delete(id)
+            _chatHistory.update { list -> list.filterNot { it.chatId == id } }
+            if (id == chatId && !_state.value.running) {
+                maxChatId++
+                chatId = maxChatId
+                _state.update { it.copy(messages = emptyList(), draft = "", document = null, error = null) }
+            }
+        }
     }
 
     /** Call when the screen appears: the model may have been changed elsewhere. */
@@ -169,8 +204,9 @@ class ChatViewModel @Inject constructor(
 
     fun newChat() {
         if (_state.value.running || _state.value.messages.isEmpty()) return
-        chatId++
-        _state.update { it.copy(messages = emptyList(), error = null) }
+        maxChatId++
+        chatId = maxChatId
+        _state.update { it.copy(messages = emptyList(), draft = "", document = null, error = null) }
     }
 
     fun onRunButton() {

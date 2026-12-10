@@ -1,6 +1,7 @@
 package com.ald.sakuai.domain
 
 import com.ald.sakuai.domain.model.ChatMessage
+import com.ald.sakuai.domain.model.ChatSummary
 
 /** Where conversations are kept. */
 interface ChatStore {
@@ -10,4 +11,9 @@ interface ChatStore {
     suspend fun latestChatId(): Long?
 
     suspend fun save(message: ChatMessage): ChatMessage
+
+    /** Newest conversation first. */
+    suspend fun summaries(): List<ChatSummary>
+
+    suspend fun delete(chatId: Long)
 }

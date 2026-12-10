@@ -33,7 +33,7 @@ app/src/main/
 │   ├── data/model/    CatalogRepository, LocalModels, ModelDownloader
 │   ├── data/settings/ SettingsRepository, DeviceOverrides
 │   ├── data/          DocumentReader, SpeechInput, Speaker
-│   ├── data/chat/     Room: ChatDatabase, ChatRepository
+│   ├── data/chat/     Room: ChatDatabase (migrasi ditambah kolom riwayat), ChatRepository
 │   ├── data/settings/ (Fase 5)
 │   ├── domain/        ChatStore, ThinkSplitter, Markdown, ModelFiles, Heat, ChipMatch, DocumentText
 │   ├── domain/model/  ModelInfo, ChipInfo, DeviceProfile, Fit, ChatMessage
@@ -114,6 +114,16 @@ sequenceDiagram
 - **Unduhan** memakai `DownloadManager` Android, satu per satu. File baru bernama `.gguf` setelah SHA-256 cocok.
 - **Ganti model:** yang lama dihapus setelah yang baru selesai, bukan sebelumnya.
 - **RAM:** model lebih besar dari 65% RAM ditolak sebelum dimuat, karena Android akan mematikan aplikasi.
+
+## Riwayat chat
+
+- Setiap percakapan punya `chatId`; pesan-pesannya tetap di tabel `messages` yang sama,
+  dibedakan lewat kolom itu.
+- `ChatDao.summaries()` mengelompokkan per `chatId` dan mengambil pesan pertama sebagai
+  cuplikan, jadi daftar riwayat tidak perlu memuat seluruh isi percakapan.
+- `ChatViewModel` dipindah ke tingkat `SakuAiNavHost` (sama seperti `ModelsViewModel`),
+  supaya layar riwayat bisa memerintahkan percakapan yang sama untuk berpindah `chatId`
+  tanpa kehilangan status sedang menulis bila ada.
 
 ## Bicara dan dengar
 

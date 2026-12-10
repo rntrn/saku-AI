@@ -33,7 +33,33 @@ interface ChatDao {
 
     @Insert
     suspend fun insert(message: MessageEntity): Long
+
+    @Query(
+        """
+        SELECT chatId,
+               (SELECT text FROM messages m2 WHERE m2.chatId = m1.chatId ORDER BY m2.id LIMIT 1) AS preview,
+               (SELECT attachmentName FROM messages m2 WHERE m2.chatId = m1.chatId ORDER BY m2.id LIMIT 1) AS previewAttachment,
+               MAX(createdAt) AS updatedAt,
+               COUNT(*) AS messageCount
+        FROM messages m1
+        GROUP BY chatId
+        ORDER BY updatedAt DESC
+        """,
+    )
+    suspend fun summaries(): List<ChatSummaryRow>
+
+    @Query("DELETE FROM messages WHERE chatId = :chatId")
+    suspend fun delete(chatId: Long)
 }
+
+/** Shape of the grouped query above; not a table of its own. */
+data class ChatSummaryRow(
+    val chatId: Long,
+    val preview: String,
+    val previewAttachment: String,
+    val updatedAt: Long,
+    val messageCount: Int,
+)
 
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(connection: SQLiteConnection) {
