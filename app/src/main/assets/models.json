@@ -1,0 +1,20 @@
+[
+  { "id": "qwen3.5-4b-q4", "name": "Qwen3.5-4B", "vendor": "Alibaba", "family": "qwen",
+    "sizeGb": 2.6, "ramGb": 3.3, "readGb": 2.6,
+    "abilities": ["text", "code", "image"], "chatTemplate": "qwen" },
+  { "id": "gemma-4-e4b-q4", "name": "Gemma 4 E4B", "vendor": "Google", "family": "gemma",
+    "readGb": 3.1,
+    "abilities": ["text", "code", "image", "audio"], "chatTemplate": "gemma" },
+  { "id": "gemma-4-e2b-q4", "name": "Gemma 4 E2B", "vendor": "Google", "family": "gemma",
+    "readGb": 1.6,
+    "abilities": ["text", "code", "image", "audio"], "chatTemplate": "gemma" },
+  { "id": "qwen3.5-2b-q4", "name": "Qwen3.5-2B", "vendor": "Alibaba", "family": "qwen",
+    "sizeGb": 1.3, "ramGb": 2.0, "readGb": 1.3,
+    "abilities": ["text", "code", "image"], "chatTemplate": "qwen" },
+  { "id": "qwen3.5-9b-q4", "name": "Qwen3.5-9B", "vendor": "Alibaba", "family": "qwen",
+    "sizeGb": 5.5, "ramGb": 6.3, "readGb": 5.5,
+    "abilities": ["text", "code", "image"], "chatTemplate": "qwen" },
+  { "id": "qwen3.5-0.8b-q4", "name": "Qwen3.5-0.8B", "vendor": "Alibaba", "family": "qwen",
+    "sizeGb": 0.6, "ramGb": 1.0, "readGb": 0.6,
+    "abilities": ["text", "code", "image"], "chatTemplate": "qwen" }
+]

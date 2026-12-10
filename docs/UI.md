@@ -1,0 +1,43 @@
+# Desain UI
+
+Tema gelap, bahasa Indonesia. Prinsipnya: selalu tunjukkan apa yang sedang terjadi,
+karena di HP kelas menengah jawaban butuh beberapa detik.
+
+## Layar
+
+| Layar | Isi | Status |
+|---|---|---|
+| Sambutan | Logo, tiga keunggulan, tombol Mulai | Selesai |
+| Kenali HP | Chip, RAM, jatah AI, bandwidth, kelas AI, isian manual | Data contoh |
+| Usulan model | Model saran, pilihan lain, progres unduh | Unduhan simulasi |
+| Chat | Statistik, gelembung, blok kode + Salin, Think, Kirim/Stop | Jawaban contoh |
+| Daftar model | Semua model dan labelnya | Hanya baca |
+| Pengaturan | Thread, konteks, temperature, batas suhu | Hanya tampilan |
+
+| Daftar model | Pengaturan |
+|:---:|:---:|
+| <img src="images/model.png" width="220" alt="Daftar model"> | <img src="images/pengaturan.png" width="220" alt="Pengaturan"> |
+
+## Warna
+
+Didefinisikan di `ui/theme/Theme.kt`.
+
+| Nama | Hex | Pakai |
+|---|---|---|
+| Background | `#0D1126` | Latar |
+| Card | `#161B36` | Kartu |
+| Tile | `#1F2547` | Kotak di dalam kartu |
+| Line | `#2A315C` | Garis tepi |
+| Text | `#EEF0FF` | Teks utama |
+| Cyan | `#46C8F0` | Kecepatan baca, kelas AI |
+| Violet | `#7C6CF2` | Pilihan aktif, pesan pengguna |
+| Coral | `#FF8F66` | Tombol Stop |
+| Amber | `#FFB547` | Suhu, label Berat |
+| Green | `#4ADE9A` | Label Cocok |
+
+Tombol utama memakai gradasi `#3FB7EC → #7C6CF2 → #F0836A`.
+
+## Tipografi
+
+Desain memakai **Plus Jakarta Sans** dan **JetBrains Mono**. Keduanya belum dipasang;
+sementara memakai font sistem.

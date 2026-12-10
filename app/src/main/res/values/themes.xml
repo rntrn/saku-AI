@@ -1,0 +1,7 @@
+<resources>
+    <color name="saku_background">#0D1126</color>
+    <style name="Theme.SakuAI" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/saku_background</item>
+        <item name="android:windowSplashScreenBackground">@color/saku_background</item>
+    </style>
+</resources>

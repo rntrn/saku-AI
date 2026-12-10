@@ -1,0 +1,8 @@
+[
+  { "name": "Dimensity 6080", "brand": "MediaTek", "chipClass": "MID", "bandwidthGbs": 17.1 },
+  { "name": "Dimensity 9400", "brand": "MediaTek", "chipClass": "FLAGSHIP", "bandwidthGbs": 76.8 },
+  { "name": "Snapdragon 7s Gen 3", "brand": "Snapdragon", "chipClass": "MID", "bandwidthGbs": 25.6 },
+  { "name": "Snapdragon 8 Gen 3", "brand": "Snapdragon", "chipClass": "FLAGSHIP", "bandwidthGbs": 76.8 },
+  { "name": "Snapdragon 8 Elite", "brand": "Snapdragon", "chipClass": "FLAGSHIP", "bandwidthGbs": 84.8 },
+  { "name": "Exynos 2400", "brand": "Exynos", "chipClass": "FLAGSHIP", "bandwidthGbs": 68.3 }
+]
