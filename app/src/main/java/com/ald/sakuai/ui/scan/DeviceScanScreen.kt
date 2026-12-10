@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ fun DeviceScanScreen(
     onBrand: (String) -> Unit,
     onChipName: (String) -> Unit,
     onRam: (Int) -> Unit,
+    onReset: () -> Unit,
     onNext: () -> Unit,
 ) {
     val profile = state.profile
@@ -59,7 +61,11 @@ fun DeviceScanScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_phone), contentDescription = null, tint = Saku.Cyan)
                 Text(profile.deviceName, Modifier.weight(1f).padding(start = 10.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                if (state.manual) Badge("Manual", Saku.Lavender) else Badge("Data contoh", Saku.Amber)
+                when {
+                    state.manual -> Badge("Manual", Saku.Lavender)
+                    profile.recognised -> Badge("Terdeteksi", Saku.Green)
+                    else -> Badge("Perkiraan", Saku.Amber)
+                }
             }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile("CHIP", profile.chipName.ifBlank { "?" }, Modifier.weight(1f))
@@ -67,7 +73,19 @@ fun DeviceScanScreen(
             }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile("JATAH UNTUK AI", "± ${state.budgetGb} GB", Modifier.weight(1f))
-                StatTile("BANDWIDTH", "${profile.bandwidthGbs.roundToInt()} GB/s", Modifier.weight(1f))
+                StatTile("SISA PENYIMPANAN", "${profile.storageFreeGb.roundToInt()} GB", Modifier.weight(1f))
+            }
+            if (!profile.recognised && !state.manual) {
+                Text(
+                    "Chip ini belum ada di daftar, jadi angkanya perkiraan aman. Isi manual di bawah bila tahu serinya.",
+                    Modifier.padding(top = 10.dp), color = Saku.Amber, fontSize = 12.sp, lineHeight = 17.sp,
+                )
+            }
+            if (profile.measuredGbs != null) {
+                Text(
+                    "Kecepatan di bawah memakai hasil ukur nyata dari HP ini, bukan perkiraan.",
+                    Modifier.padding(top = 10.dp), color = Saku.Green, fontSize = 12.sp, lineHeight = 17.sp,
+                )
             }
             Row(Modifier.padding(top = 14.dp)) {
                 Text("Kelas AI", Modifier.weight(1f), color = Saku.TextMuted, fontSize = 13.sp)
@@ -115,6 +133,9 @@ fun DeviceScanScreen(
             listOf(4, 6, 8, 12, 16).forEach { ram ->
                 ChoiceChip(if (ram == 16) "16+ GB" else "$ram GB", profile.ramGb == ram, Modifier.weight(1f)) { onRam(ram) }
             }
+        }
+        if (state.manual) {
+            TextButton(onClick = onReset) { Text("Kembali ke hasil deteksi", color = Saku.Lavender) }
         }
     }
 }

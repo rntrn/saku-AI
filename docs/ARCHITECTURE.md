@@ -29,12 +29,12 @@ app/src/main/
 │   ├── SakuAiApp.kt   titik awal Hilt
 │   ├── MainActivity.kt
 │   ├── engine/        LlmEngine, LlamaEngine, LlamaNative, Utf8Stream, CpuThreads
-│   ├── device/        ModelAdvisor, DeviceStats
+│   ├── device/        DeviceScanner, ModelAdvisor, DeviceStats
 │   ├── data/model/    CatalogRepository, LocalModels, ModelDownloader
-│   ├── data/settings/ SettingsRepository
+│   ├── data/settings/ SettingsRepository, DeviceOverrides
 │   ├── data/chat/     Room: ChatDatabase, ChatRepository
 │   ├── data/settings/ (Fase 5)
-│   ├── domain/        ChatStore, ThinkSplitter, Markdown, ModelFiles, Heat
+│   ├── domain/        ChatStore, ThinkSplitter, Markdown, ModelFiles, Heat, ChipMatch
 │   ├── domain/model/  ModelInfo, ChipInfo, DeviceProfile, Fit, ChatMessage
 │   ├── domain/usecase/SendMessage
 │   ├── di/            EngineModule, DataModule
@@ -113,6 +113,17 @@ sequenceDiagram
 - **Unduhan** memakai `DownloadManager` Android, satu per satu. File baru bernama `.gguf` setelah SHA-256 cocok.
 - **Ganti model:** yang lama dihapus setelah yang baru selesai, bukan sebelumnya.
 - **RAM:** model lebih besar dari 65% RAM ditolak sebelum dimuat, karena Android akan mematikan aplikasi.
+
+## Mengenali HP
+
+- `Build.SOC_MODEL` memberi kode chip ("MT6835"), bukan nama pasaran; `chipsets.json` menyimpan
+  kodenya agar cocok. Pencocokan ada di `domain/ChipMatch.kt` supaya bisa diuji tanpa HP.
+- Chip tak dikenal: kelas ditebak dari frekuensi core tercepat dan RAM. Tebakannya sengaja rendah,
+  agar aplikasi menyarankan model yang terlalu kecil, bukan yang terlalu lambat.
+- Koreksi manual disimpan dan selalu menang atas hasil deteksi.
+- RAM dibulatkan ke angka yang diiklankan, karena Android melaporkan sedikit lebih kecil.
+- Setelah jawaban ≥ 24 token, kecepatan nyata disimpan sebagai "GB bobot per detik" dan dipakai
+  `ModelAdvisor` menggantikan perkiraan bandwidth.
 
 ## Panas dan pengaturan
 

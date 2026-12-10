@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ald.sakuai.data.model.LocalModels
+import com.ald.sakuai.data.settings.DeviceOverrides
 import com.ald.sakuai.data.settings.SettingsRepository
 import com.ald.sakuai.device.DeviceStats
 import com.ald.sakuai.domain.ChatStore
@@ -60,6 +61,7 @@ class ChatViewModel @Inject constructor(
     private val models: LocalModels,
     private val device: DeviceStats,
     private val settings: SettingsRepository,
+    private val overrides: DeviceOverrides,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ChatState())
@@ -166,14 +168,19 @@ class ChatViewModel @Inject constructor(
                                 )
                             }
                         }
-                        is AnswerUpdate.Finished -> _state.update {
+                        is AnswerUpdate.Finished -> {
+                            // The file size is how many GB of weights one token reads.
+                            val speed = update.stats.writeTokensPerSecond
+                            if (update.stats.generatedTokens >= MEASURE_AFTER && speed > 0) {
+                                overrides.saveMeasured(speed * file.length() / 1e9)
+                            }
+                            _state.update {
                             it.copy(
                                 messages = update.message?.let { answer -> it.messages + answer } ?: it.messages,
                                 streaming = null,
-                                stats = withDevice(
-                                    it.stats.copy(writeTokensPerSecond = update.stats.writeTokensPerSecond),
-                                ),
+                                stats = withDevice(it.stats.copy(writeTokensPerSecond = speed)),
                             )
+                            }
                         }
                     }
                 }
@@ -203,6 +210,11 @@ class ChatViewModel @Inject constructor(
             // Still loading: the load finishes, then nothing is asked. Give the question back.
             job?.cancel()
         }
+    }
+
+    private companion object {
+        /** Short answers are mostly warm-up, so they do not count as a measurement. */
+        const val MEASURE_AFTER = 24
     }
 
     private fun withDevice(stats: LiveStats) =

@@ -2,8 +2,10 @@ package com.ald.sakuai.ui
 
 import androidx.lifecycle.ViewModel
 import com.ald.sakuai.data.model.CatalogRepository
+import com.ald.sakuai.data.settings.DeviceOverrides
+import com.ald.sakuai.data.settings.Overrides
+import com.ald.sakuai.device.DeviceScanner
 import com.ald.sakuai.device.ModelAdvisor
-import com.ald.sakuai.domain.model.ChipClass
 import com.ald.sakuai.domain.model.DeviceProfile
 import com.ald.sakuai.domain.model.Fit
 import com.ald.sakuai.domain.model.ModelInfo
@@ -31,43 +33,42 @@ data class SetupState(
 class SetupViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     private val advisor: ModelAdvisor,
+    private val scanner: DeviceScanner,
+    private val overrides: DeviceOverrides,
 ) : ViewModel() {
 
-    private val sample = DeviceProfile("Tecno Pova 6 Pro", "MediaTek", "Dimensity 6080", ChipClass.MID, 17.1, 12)
-
-    private val _state = MutableStateFlow(stateFor(sample, manual = false))
+    private val _state = MutableStateFlow(stateFor(scanner.scan()))
     val state = _state.asStateFlow()
 
-    fun setBrand(brand: String) = changeProfile(_state.value.profile.copy(chipBrand = brand))
-
-    fun setChipName(name: String) {
-        val known = catalog.chipsets.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
-        val profile = _state.value.profile
-        changeProfile(
-            profile.copy(
-                chipName = name,
-                chipBrand = known?.brand ?: profile.chipBrand,
-                // Unknown chips are treated as mid-range so the suggestion stays safe.
-                chipClass = known?.chipClass ?: ChipClass.MID,
-                bandwidthGbs = known?.bandwidthGbs ?: sample.bandwidthGbs,
-            ),
-        )
+    /** Call when a setup screen appears: a measured speed may have arrived since. */
+    fun refresh() {
+        _state.value = stateFor(scanner.scan())
     }
 
-    fun setRam(ramGb: Int) = changeProfile(_state.value.profile.copy(ramGb = ramGb))
-
-    private fun changeProfile(profile: DeviceProfile) {
-        _state.value = stateFor(profile, manual = true)
+    fun reset() {
+        overrides.clear()
+        refresh()
     }
 
-    private fun stateFor(profile: DeviceProfile, manual: Boolean): SetupState {
+    fun setBrand(brand: String) = correct { it.copy(chipBrand = brand) }
+
+    fun setChipName(name: String) = correct { it.copy(chipName = name) }
+
+    fun setRam(ramGb: Int) = correct { it.copy(ramGb = ramGb) }
+
+    private fun correct(change: (Overrides) -> Overrides) {
+        overrides.save(change(overrides.read()))
+        refresh()
+    }
+
+    private fun stateFor(profile: DeviceProfile): SetupState {
         fun option(model: ModelInfo) =
             ModelOption(model, advisor.fit(model, profile), advisor.tokensPerSecond(model, profile))
 
         val best = advisor.recommend(profile, catalog.models)
         return SetupState(
             profile = profile,
-            manual = manual,
+            manual = overrides.read() != Overrides(),
             budgetGb = advisor.budgetGb(profile),
             aiClass = advisor.aiClass(profile),
             recommended = option(best),

@@ -44,6 +44,7 @@ fun SakuAiNavHost() {
     // Files can be added or removed outside the app, and permission granted in Android settings.
     LifecycleResumeEffect(Unit) {
         models.refresh()
+        setup.refresh()
         onPauseOrDispose { }
     }
 
@@ -71,6 +72,7 @@ fun SakuAiNavHost() {
                 onBrand = setup::setBrand,
                 onChipName = setup::setChipName,
                 onRam = setup::setRam,
+                onReset = setup::reset,
                 onNext = { nav.navigate(Route.RECOMMEND) },
             )
         }

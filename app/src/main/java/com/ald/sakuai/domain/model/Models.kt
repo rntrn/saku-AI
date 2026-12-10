@@ -30,6 +30,8 @@ data class ChipInfo(
     val brand: String,
     val chipClass: ChipClass,
     val bandwidthGbs: Double,
+    /** What Build.SOC_MODEL reports for this chip, e.g. "MT6835". */
+    val codes: List<String> = emptyList(),
 )
 
 data class DeviceProfile(
@@ -39,6 +41,14 @@ data class DeviceProfile(
     val chipClass: ChipClass,
     val bandwidthGbs: Double,
     val ramGb: Int,
+    val storageFreeGb: Double = 0.0,
+    /** False when the chip is not in the catalog, so the numbers are a guess. */
+    val recognised: Boolean = true,
+    /**
+     * Writing speed actually measured on this phone, as GB of weights read per second.
+     * Replaces the estimate from [bandwidthGbs] once a model has really run.
+     */
+    val measuredGbs: Double? = null,
 )
 
 /** Cocok / Berat / Tidak muat. */

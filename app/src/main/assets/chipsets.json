@@ -1,8 +1,18 @@
 [
-  { "name": "Dimensity 6080", "brand": "MediaTek", "chipClass": "MID", "bandwidthGbs": 17.1 },
-  { "name": "Dimensity 9400", "brand": "MediaTek", "chipClass": "FLAGSHIP", "bandwidthGbs": 76.8 },
-  { "name": "Snapdragon 7s Gen 3", "brand": "Snapdragon", "chipClass": "MID", "bandwidthGbs": 25.6 },
-  { "name": "Snapdragon 8 Gen 3", "brand": "Snapdragon", "chipClass": "FLAGSHIP", "bandwidthGbs": 76.8 },
-  { "name": "Snapdragon 8 Elite", "brand": "Snapdragon", "chipClass": "FLAGSHIP", "bandwidthGbs": 84.8 },
-  { "name": "Exynos 2400", "brand": "Exynos", "chipClass": "FLAGSHIP", "bandwidthGbs": 68.3 }
+  { "name": "Dimensity 6080", "brand": "MediaTek", "chipClass": "MID", "bandwidthGbs": 17.1, "codes": ["MT6835"] },
+  { "name": "Dimensity 7025", "brand": "MediaTek", "chipClass": "MID", "bandwidthGbs": 17.1, "codes": ["MT6878"] },
+  { "name": "Dimensity 8300", "brand": "MediaTek", "chipClass": "FLAGSHIP", "bandwidthGbs": 51.2, "codes": ["MT6897"] },
+  { "name": "Dimensity 9300", "brand": "MediaTek", "chipClass": "FLAGSHIP", "bandwidthGbs": 76.8, "codes": ["MT6989"] },
+  { "name": "Dimensity 9400", "brand": "MediaTek", "chipClass": "FLAGSHIP", "bandwidthGbs": 76.8, "codes": ["MT6991"] },
+  { "name": "Helio G99", "brand": "MediaTek", "chipClass": "MID", "bandwidthGbs": 12.8, "codes": ["MT6789"] },
+  { "name": "Snapdragon 685", "brand": "Snapdragon", "chipClass": "MID", "bandwidthGbs": 12.8, "codes": ["SM6225"] },
+  { "name": "Snapdragon 6 Gen 1", "brand": "Snapdragon", "chipClass": "MID", "bandwidthGbs": 17.1, "codes": ["SM6450"] },
+  { "name": "Snapdragon 7s Gen 3", "brand": "Snapdragon", "chipClass": "MID", "bandwidthGbs": 25.6, "codes": ["SM7635"] },
+  { "name": "Snapdragon 8 Gen 2", "brand": "Snapdragon", "chipClass": "FLAGSHIP", "bandwidthGbs": 67.0, "codes": ["SM8550"] },
+  { "name": "Snapdragon 8 Gen 3", "brand": "Snapdragon", "chipClass": "FLAGSHIP", "bandwidthGbs": 76.8, "codes": ["SM8650"] },
+  { "name": "Snapdragon 8 Elite", "brand": "Snapdragon", "chipClass": "FLAGSHIP", "bandwidthGbs": 84.8, "codes": ["SM8750"] },
+  { "name": "Exynos 1380", "brand": "Exynos", "chipClass": "MID", "bandwidthGbs": 17.1, "codes": ["s5e8835"] },
+  { "name": "Exynos 2400", "brand": "Exynos", "chipClass": "FLAGSHIP", "bandwidthGbs": 68.3, "codes": ["s5e9945"] },
+  { "name": "Tensor G3", "brand": "Google", "chipClass": "FLAGSHIP", "bandwidthGbs": 51.2, "codes": ["zuma"] },
+  { "name": "Tensor G4", "brand": "Google", "chipClass": "FLAGSHIP", "bandwidthGbs": 68.3, "codes": ["zumapro"] }
 ]

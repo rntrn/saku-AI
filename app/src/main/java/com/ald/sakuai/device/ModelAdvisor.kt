@@ -28,8 +28,10 @@ class ModelAdvisor @Inject constructor() {
         return catalog.first { it.id == id }
     }
 
-    fun tokensPerSecond(model: ModelInfo, profile: DeviceProfile): Double =
-        profile.bandwidthGbs * EFFECTIVE_BANDWIDTH / model.readGb
+    fun tokensPerSecond(model: ModelInfo, profile: DeviceProfile): Double {
+        val gbPerSecond = profile.measuredGbs ?: (profile.bandwidthGbs * EFFECTIVE_BANDWIDTH)
+        return gbPerSecond / model.readGb
+    }
 
     fun budgetGb(profile: DeviceProfile): Int = profile.ramGb / 2
 

@@ -10,13 +10,13 @@ Chat AI di Android yang dirancang untuk berjalan 100% offline.
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3FB7EC?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7C6CF2?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-46C8F0?logo=jetpackcompose&logoColor=white)
-![Status](https://img.shields.io/badge/status-Fase%205%3A%20poles-FF8F66)
+![Status](https://img.shields.io/badge/status-Fase%206%3A%20scan%20HP-FF8F66)
 
 </div>
 
 > [!IMPORTANT]
-> **Proyek ini di Fase 5.** Chat, unduhan model, pengaturan, dan proteksi panas sudah jalan.
-> Chat sudah diuji di HP; pengaturan dan proteksi panas **belum**. Scan spesifikasi HP masih contoh.
+> Chat, unduhan model, pengaturan, proteksi panas, dan scan HP asli sudah jalan.
+> Chat sudah diuji di HP; sisanya **belum**. Berikutnya: baca file dan fitur suara.
 
 ## Tampilan
 
@@ -78,6 +78,20 @@ cd saku-AI
 
 APK ada di `app\build\outputs\apk\debug\app-debug.apk` (hanya untuk HP ARM 64-bit).
 
+## Mengenali HP
+
+Saku AI membaca kode chip, RAM, dan sisa penyimpanan dari HP, lalu mencocokkannya ke
+[daftar chip](app/src/main/assets/chipsets.json).
+
+| Label | Artinya |
+|---|---|
+| **Terdeteksi** | Chip ada di daftar; angka bandwidth-nya diketahui |
+| **Perkiraan** | Chip belum ada di daftar; angkanya ditebak aman dari kecepatan core dan RAM |
+| **Manual** | Anda sendiri yang mengisi; koreksi Anda selalu menang |
+
+Setelah satu jawaban cukup panjang selesai, kecepatan nyata HP disimpan dan dipakai
+menggantikan perkiraan untuk semua model berikutnya.
+
 ## Pengaturan
 
 Ketuk ikon geser di kanan atas Chat.
@@ -105,7 +119,7 @@ diperiksa dengan SHA-256). Chat berjalan offline.
 - [x] **Fase 1** — Kerangka proyek dan layar
 - [ ] **Fase 2** — Mesin llama.cpp lewat JNI *(kode selesai dan terbangun, menunggu uji di HP)*
 - [ ] **Fase 3** — Chat dengan token mengalir dan riwayat *(kode selesai, menunggu uji di HP)*
-- [ ] **Fase 4** — Scan HP asli dan unduh model
+- [ ] **Fase 4** — Scan HP asli dan unduh model *(kode selesai, menunggu uji di HP)*
 - [ ] **Fase 5** — Pengaturan, mode Think, proteksi panas, ikon *(kode selesai, menunggu uji di HP)*
 
 Rinciannya di [docs/ROADMAP.md](docs/ROADMAP.md).
