@@ -116,5 +116,28 @@
     "bytes": 532517120,
     "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
     "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
+  },
+  {
+    "id": "qwen3.5-4b-uncensored-q4",
+    "name": "Qwen3.5-4B Uncensored",
+    "vendor": "HauhauCS (dari Qwen3.5)",
+    "family": "qwen",
+    "sizeGb": 2.7,
+    "ramGb": 3.3,
+    "readGb": 2.6,
+    "abilities": [
+      "text",
+      "code",
+      "image"
+    ],
+    "chatTemplate": "qwen",
+    "file": "Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+    "bytes": 2707513696,
+    "url": "https://huggingface.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive/resolve/main/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+    "sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+    "mmprojFile": "mmproj-Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-BF16.gguf",
+    "mmprojBytes": 675568768,
+    "mmprojUrl": "https://huggingface.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive/resolve/main/mmproj-Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-BF16.gguf",
+    "mmprojSha256": "a1e32e86ea99aa7a56f3dcfe7e63c1d0be9439d31fd07087099f15bc0fda0f22"
   }
 ]

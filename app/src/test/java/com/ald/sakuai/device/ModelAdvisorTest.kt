@@ -51,6 +51,16 @@ class ModelAdvisorTest {
     }
 
     @Test
+    fun visionPartsAreCompleteAndNeverShareAName() {
+        catalog.filter { it.mmprojFile != null }.forEach {
+            assertEquals("${it.id} mmproj fields", true, it.mmprojBytes != null && it.mmprojUrl != null && it.mmprojSha256?.length == 64)
+        }
+        // Every file lands in the same folder, so two entries with one name would overwrite each other.
+        val names = catalog.flatMap { listOfNotNull(it.file, it.mmprojFile) }
+        assertEquals(names.size, names.toSet().size)
+    }
+
+    @Test
     fun chipsetFileParses() {
         val chips: List<ChipInfo> = Json.decodeFromString(File("src/main/assets/chipsets.json").readText())
         assertEquals(ChipClass.MID, chips.first { it.name == "Dimensity 6080" }.chipClass)

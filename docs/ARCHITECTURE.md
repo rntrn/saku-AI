@@ -141,6 +141,10 @@ sequenceDiagram
 - `ModelDownloader` menyimpan `stage` (`main`/`mmproj`): setelah model utama selesai dan lolos
   checksum, `ModelsViewModel` langsung mengunduh bagian fotonya dengan mekanisme yang sama.
   Model yang sudah ada sebelum fitur ini mendapat tombol "Unduh bagian foto" di layar Model.
+- Model dengan bagian foto saat ini: Gemma 4 E2B (projector `gemma4v`) dan Qwen3.5-4B Uncensored
+  dari HauhauCS (projector `qwen3vl_merger`, dicek dari header GGUF-nya). Keduanya didukung `mtmd`
+  di submodule. Rekomendasi utama tetap memakai ID tetap di `ModelAdvisor`, jadi model uncensored
+  hanya muncul di daftar "lainnya", tidak pernah disarankan otomatis.
 - `PhotoReader` mengubah foto apa pun (JPEG/HEIC/WebP) menjadi JPEG sisi maks 1024 px, karena
   llama.cpp hanya membaca JPEG/PNG dan foto penuh hanya membuang RAM.
 - Native: `LLAMA_BUILD_MTMD` membangun library `mtmd` dari submodule tanpa mengeditnya.
