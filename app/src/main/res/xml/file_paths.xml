@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Where the camera app may write a photo for "describe this photo". -->
+<!-- Where the camera app may write a photo for "describe this photo", and where an exported chat PDF waits to be shared. -->
 <paths>
     <cache-path name="photos" path="photos/" />
+    <cache-path name="exports" path="exports/" />
 </paths>

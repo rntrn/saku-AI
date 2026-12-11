@@ -124,6 +124,32 @@ sequenceDiagram
 - `ChatViewModel` dipindah ke tingkat `SakuAiNavHost` (sama seperti `ModelsViewModel`),
   supaya layar riwayat bisa memerintahkan percakapan yang sama untuk berpindah `chatId`
   tanpa kehilangan status sedang menulis bila ada.
+- Pencarian: `ChatDao.chatsMatching` mencari teks pertanyaan dan jawaban dengan `LIKE`
+  (`%` dan `_` di kata kunci di-escape oleh `likePattern`). Skema database tidak berubah,
+  jadi tidak ada migrasi. Folder/tag sengaja ditunda karena butuh migrasi.
+- Bagikan: `ChatExporter` membuat teks (`transcriptText`) atau PDF A4 (`PdfDocument`,
+  di `cache/exports/`, lewat FileProvider) lalu membuka share sheet Android. Isi file
+  lampiran dan "Pemikiran" tidak ikut; rumus sudah dirapikan `plainMath`.
+
+## Tema dan warna
+
+- `Saku.palette` adalah snapshot state; `Saku.Background`, `Saku.Violet` dan lainnya
+  membacanya, jadi semua layar ikut berganti tanpa mengubah tiap pemakaian warna.
+  `Saku.Violet` kini berarti "warna aksen".
+- `Settings.theme`: Ikuti HP, Ikuti jam (gelap 18.00–06.00, dicek tiap menit), Gelap, Terang.
+  `Settings.accent`: Ungu, Biru, Hijau, Jingga, Merah muda. "Kembalikan ke saran otomatis"
+  tidak mengubah keduanya.
+- `MainActivity` memasang palet sebelum frame pertama (tidak berkedip gelap) dan
+  mengganti warna ikon status bar sesuai gelap/terang.
+
+## Mode suara dan widget
+
+- Mode suara (menu ⋮ di Chat): mikrofon terbuka → kalimat final langsung dikirim →
+  jawaban dibacakan → mikrofon terbuka lagi. Layar tetap menyala selama mode ini aktif.
+  Bila tidak ada suara terdengar, putaran berhenti dan pengguna mengetuk mikrofon lagi.
+- Widget `QuickAskWidget` hanya membuka Chat dengan keyboard siap (`ACTION_QUICK_ASK`).
+  Widget tidak menjalankan model sendiri: memuat model 2–3 GB di latar belakang sering
+  dimatikan Android dan membuat HP berat.
 
 ## Markdown jawaban
 

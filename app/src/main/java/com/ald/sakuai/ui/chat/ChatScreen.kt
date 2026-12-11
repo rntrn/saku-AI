@@ -60,6 +60,9 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,13 +103,30 @@ fun ChatScreen(
     onStopSpeaking: () -> Unit,
     onHistory: () -> Unit,
     onRun: () -> Unit,
+    onVoiceMode: () -> Unit,
+    onShareText: () -> Unit,
+    onSharePdf: () -> Unit,
+    /** Changes when the home-screen widget opened the app: the input then gets the keyboard. */
+    focusRequest: Long = 0L,
 ) {
-    // Keep the screen on while an answer is written: Android slows the CPU down when it is off.
+    // Keep the screen on while an answer is written, or while talking hands-free:
+    // Android slows the CPU down when it is off.
     val view = LocalView.current
-    DisposableEffect(state.running) {
-        view.keepScreenOn = state.running
+    val awake = state.running || state.voiceMode
+    DisposableEffect(awake) {
+        view.keepScreenOn = awake
         onDispose { view.keepScreenOn = false }
     }
+    val context = LocalContext.current
+    val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) onVoiceMode()
+    }
+    fun startVoiceMode() {
+        val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (state.voiceMode || hasPermission) onVoiceMode() else voicePermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    var menu by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -124,7 +144,35 @@ fun ChatScreen(
             }
             IconSquare(R.drawable.ic_history, "Riwayat chat", onClick = onHistory)
             IconSquare(R.drawable.ic_add, "Chat baru", onClick = onNewChat)
-            IconSquare(R.drawable.ic_tune, "Pengaturan", onClick = onSettings)
+            Box {
+                IconSquare(R.drawable.ic_more, "Menu lain") { menu = true }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    val hasChat = state.messages.isNotEmpty()
+                    DropdownMenuItem(
+                        text = { Text(if (state.voiceMode) "Matikan mode suara" else "Mode suara (tanpa sentuh)") },
+                        leadingIcon = { MenuIcon(R.drawable.ic_wave) },
+                        enabled = state.modelName != null,
+                        onClick = { menu = false; startVoiceMode() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Bagikan chat sebagai teks") },
+                        leadingIcon = { MenuIcon(R.drawable.ic_file) },
+                        enabled = hasChat,
+                        onClick = { menu = false; onShareText() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (state.exporting) "Membuat PDF…" else "Simpan chat sebagai PDF") },
+                        leadingIcon = { MenuIcon(R.drawable.ic_file) },
+                        enabled = hasChat && !state.exporting,
+                        onClick = { menu = false; onSharePdf() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Pengaturan & tema") },
+                        leadingIcon = { MenuIcon(R.drawable.ic_tune) },
+                        onClick = { menu = false; onSettings() },
+                    )
+                }
+            }
         }
 
         StatsBar(state.stats)
@@ -155,8 +203,44 @@ fun ChatScreen(
             )
             PrimaryButton("Pilih file model", onClick = onPickModel)
         } else {
-            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onAttachPhotos, onRemovePhoto, onMic, onRun)
+            if (state.voiceMode) VoiceModeBar(state, onStop = onVoiceMode)
+            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onAttachPhotos, onRemovePhoto, onMic, onRun, focusRequest)
         }
+    }
+}
+
+@Composable
+private fun MenuIcon(icon: Int) =
+    Icon(painterResource(icon), contentDescription = null, tint = Saku.TextMuted, modifier = Modifier.size(18.dp))
+
+/** Says what hands-free talking is doing right now, with a way out. */
+@Composable
+private fun VoiceModeBar(state: ChatState, onStop: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val doing = when {
+        state.listening != null -> "Mendengarkan… silakan bicara"
+        state.running -> "Menyiapkan jawaban…"
+        state.speaking -> "Membacakan jawaban…"
+        else -> "Ketuk mikrofon untuk bicara lagi"
+    }
+    Row(
+        Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape)
+            .background(Brush.horizontalGradient(listOf(Saku.Violet.copy(alpha = 0.22f), Saku.Cyan.copy(alpha = 0.12f))))
+            .border(1.dp, Saku.Violet.copy(alpha = 0.5f), shape)
+            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_wave), contentDescription = null, tint = Saku.Lavender, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Text("Mode suara", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            Text(doing, color = Saku.TextSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(
+            "Matikan",
+            Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onStop)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            color = Saku.Coral, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -396,7 +480,17 @@ private fun InputBar(
     onRemovePhoto: (Photo) -> Unit,
     onMic: () -> Unit,
     onRun: () -> Unit,
+    focusRequest: Long,
 ) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusRequest) {
+        if (focusRequest > 0L) {
+            // Asked from the widget: ready to type straight away.
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+    }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onMic()
     }
@@ -466,7 +560,7 @@ private fun InputBar(
         BasicTextField(
             value = state.draft,
             onValueChange = onDraft,
-            modifier = Modifier.fillMaxWidth().padding(8.dp).semantics { contentDescription = "Pesan" },
+            modifier = Modifier.fillMaxWidth().padding(8.dp).focusRequester(focus).semantics { contentDescription = "Pesan" },
             textStyle = TextStyle(color = Saku.Text, fontSize = 15.sp),
             cursorBrush = SolidColor(Saku.Cyan),
             maxLines = 5,
@@ -524,7 +618,7 @@ private fun InputBar(
             }
             Spacer(Modifier.weight(1f))
             val brush: Brush =
-                if (state.running) SolidColor(Saku.Coral) else Brush.linearGradient(listOf(Color(0xFF3FB7EC), Saku.Violet))
+                if (state.running) SolidColor(Saku.Coral) else Brush.linearGradient(listOf(Saku.Cyan, Saku.Violet))
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(brush)
                     .clickable(role = Role.Button, onClick = onRun)

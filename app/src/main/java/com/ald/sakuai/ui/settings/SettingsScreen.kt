@@ -1,12 +1,28 @@
 package com.ald.sakuai.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ald.sakuai.domain.model.Accent
+import com.ald.sakuai.domain.model.ThemeMode
+import com.ald.sakuai.ui.theme.paletteOf
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,8 +54,28 @@ fun SettingsScreen(
         },
     ) {
         TopBar("", R.drawable.ic_back, onBack)
-        Heading("Pengaturan", "Berlaku mulai pesan berikutnya.")
+        Heading("Pengaturan", "Tampilan langsung berubah; sisanya berlaku mulai pesan berikutnya.")
 
+        Text("Tampilan", Modifier.padding(top = 22.dp), color = Saku.Lavender, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        Choices(
+            "Tema",
+            "Ikuti HP memakai mode gelap/terang Android. Ikuti jam: gelap dari 18.00 sampai 06.00.",
+            ThemeMode.entries.map { it to it.label },
+            settings.theme,
+        ) { onChange(settings.copy(theme = it)) }
+
+        Text("Warna aksen", Modifier.padding(top = 22.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Untuk tombol, gelembung pesan Anda, dan sorotan.",
+            Modifier.padding(top = 4.dp), color = Saku.TextMuted, fontSize = 12.sp, lineHeight = 17.sp,
+        )
+        Row(Modifier.padding(top = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Accent.entries.forEach { accent ->
+                Swatch(accent, accent == settings.accent) { onChange(settings.copy(accent = accent)) }
+            }
+        }
+
+        Text("Model & suara", Modifier.padding(top = 30.dp), color = Saku.Lavender, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         Choices(
             "Thread CPU",
             "Otomatis memakai core cepat HP ini (${limits.automaticThreads}). Lebih banyak belum tentu lebih cepat.",
@@ -83,6 +119,28 @@ fun SettingsScreen(
             listOf(40 to "40 °C", 43 to "43 °C", 46 to "46 °C", 0 to "Mati"),
             settings.heatLimit,
         ) { onChange(settings.copy(heatLimit = it)) }
+    }
+}
+
+/** A round color sample; the chosen one gets a ring and a check. */
+@Composable
+private fun Swatch(accent: Accent, selected: Boolean, onClick: () -> Unit) {
+    val color = paletteOf(Saku.palette.dark, accent).accent
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(48.dp).clip(CircleShape)
+                .border(2.dp, if (selected) Saku.Text else Color.Transparent, CircleShape)
+                .padding(4.dp).clip(CircleShape).background(color)
+                .clickable(role = Role.RadioButton, onClick = onClick)
+                .semantics { contentDescription = "Aksen ${accent.label}" },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Text(
+            accent.label, Modifier.padding(top = 4.dp),
+            color = if (selected) Saku.Text else Saku.TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

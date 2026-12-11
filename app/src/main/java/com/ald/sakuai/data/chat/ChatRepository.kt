@@ -1,6 +1,7 @@
 package com.ald.sakuai.data.chat
 
 import com.ald.sakuai.domain.ChatStore
+import com.ald.sakuai.domain.likePattern
 import com.ald.sakuai.domain.model.ChatMessage
 import com.ald.sakuai.domain.model.ChatSummary
 import javax.inject.Inject
@@ -17,6 +18,9 @@ class ChatRepository @Inject constructor(private val dao: ChatDao) : ChatStore {
         dao.summaries().map { ChatSummary(it.chatId, it.preview, it.previewAttachment, it.updatedAt, it.messageCount) }
 
     override suspend fun delete(chatId: Long) = dao.delete(chatId)
+
+    override suspend fun chatsContaining(query: String): Set<Long> =
+        if (query.isBlank()) emptySet() else dao.chatsMatching(likePattern(query)).toSet()
 
     override suspend fun save(message: ChatMessage): ChatMessage {
         val entity = MessageEntity(

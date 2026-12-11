@@ -22,6 +22,8 @@ import com.ald.sakuai.ui.scan.DeviceScanScreen
 import com.ald.sakuai.ui.settings.SettingsScreen
 import com.ald.sakuai.ui.settings.SettingsViewModel
 import com.ald.sakuai.ui.welcome.WelcomeScreen
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 private object Route {
     const val WELCOME = "welcome"
@@ -35,8 +37,9 @@ private object Route {
 }
 
 @Composable
-fun SakuAiNavHost() {
+fun SakuAiNavHost(widgetLaunch: StateFlow<Long> = MutableStateFlow(0L)) {
     val nav = rememberNavController()
+    val quickAsk by widgetLaunch.collectAsStateWithLifecycle()
     // Scoped to the activity so every screen sees the same phone profile.
     val setup: SetupViewModel = hiltViewModel()
     val setupState by setup.state.collectAsStateWithLifecycle()
@@ -47,6 +50,8 @@ fun SakuAiNavHost() {
     val chat: ChatViewModel = hiltViewModel()
     val chatState by chat.state.collectAsStateWithLifecycle()
     val chatHistory by chat.chatHistory.collectAsStateWithLifecycle()
+    val historyQuery by chat.historyQuery.collectAsStateWithLifecycle()
+    val historyMatches by chat.historyMatches.collectAsStateWithLifecycle()
     // Files can be added or removed outside the app, and permission granted in Android settings.
     LifecycleResumeEffect(Unit) {
         models.refresh()
@@ -62,6 +67,11 @@ fun SakuAiNavHost() {
         if (!nav.popBackStack(Route.CHAT, inclusive = false)) {
             nav.navigate(Route.CHAT) { popUpTo(nav.graph.id) { inclusive = true } }
         }
+    }
+
+    // The widget asks a question: go to the chat if a model is ready (otherwise setup continues).
+    LaunchedEffect(quickAsk) {
+        if (quickAsk > 0L && modelsState.active != null) openChat()
     }
 
     NavHost(nav, startDestination = start) {
@@ -115,11 +125,18 @@ fun SakuAiNavHost() {
                     nav.navigate(Route.HISTORY)
                 },
                 onRun = chat::onRunButton,
+                onVoiceMode = chat::toggleVoiceMode,
+                onShareText = chat::shareText,
+                onSharePdf = chat::sharePdf,
+                focusRequest = quickAsk,
             )
         }
         composable(Route.HISTORY) {
             ChatHistoryScreen(
                 chats = chatHistory,
+                query = historyQuery,
+                matches = historyMatches,
+                onQuery = chat::searchHistory,
                 onBack = { nav.popBackStack() },
                 onOpen = { id ->
                     chat.openChat(id)

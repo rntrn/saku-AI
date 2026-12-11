@@ -16,4 +16,11 @@ interface ChatStore {
     suspend fun summaries(): List<ChatSummary>
 
     suspend fun delete(chatId: Long)
+
+    /** Conversations with a message (question or answer) that contains [query], any letter case. */
+    suspend fun chatsContaining(query: String): Set<Long>
 }
+
+/** Escapes % and _ so a search for "50%" means the text "50%", not "50 then anything". */
+fun likePattern(query: String): String =
+    "%" + query.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"

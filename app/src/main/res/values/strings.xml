@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Saku AI</string>
+    <string name="widget_description">Satu ketukan membuka chat, siap mengetik.</string>
 </resources>

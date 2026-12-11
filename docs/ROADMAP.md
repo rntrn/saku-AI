@@ -18,6 +18,7 @@ Dikerjakan berurutan; tiap fase menghasilkan sesuatu yang bisa dijalankan di HP.
 | 10 | Jelaskan foto (kamera/galeri) dengan Gemma 4 E2B + mmproj, lewat `mtmd` | Selesai, diuji di HP (1 foto) |
 | 10+ | Sampai 5 foto sekaligus; chat bergulir sendiri; jawaban ikut bahasa pertanyaan | Selesai, build + test lolos, **belum diuji di HP** |
 | 10++ | Qwen3.5-4B Uncensored (HauhauCS) di katalog, dengan bagian foto; rumus LaTeX tampil sebagai teks rapi | Selesai, build + 32 test lolos, rilis v0.12.0, **belum diuji di HP** |
+| 11 | Tema gelap/terang (ikut HP/jam) + 5 warna aksen; mode suara tanpa sentuh; cari di riwayat; bagikan chat (teks/PDF); widget "Tanya Saku AI" | Ditulis (v0.13.0), **belum di-build** |
 
 Di luar desain asli (diminta belakangan): baca file, suara, riwayat chat, font desain,
 rendering Markdown, jelaskan foto.

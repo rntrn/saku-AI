@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ald.sakuai.data.ChatExporter
 import com.ald.sakuai.data.model.CatalogRepository
 import com.ald.sakuai.data.model.LocalModels
 import com.ald.sakuai.data.DocumentReader
@@ -66,6 +67,10 @@ data class ChatState(
     val listening: String? = null,
     val speaking: Boolean = false,
     val readAloud: Boolean = false,
+    /** Hands-free: what is heard is sent, the answer is read out, then the mic opens again. */
+    val voiceMode: Boolean = false,
+    /** A PDF is being written. */
+    val exporting: Boolean = false,
     val speechOfflineOnly: Boolean = true,
     /** Null when no model file has been chosen yet. */
     val modelName: String? = null,
@@ -94,6 +99,7 @@ class ChatViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     private val speech: SpeechInput,
     private val speaker: Speaker,
+    private val exporter: ChatExporter,
 ) : ViewModel() {
 
     private var listenJob: Job? = null
@@ -120,7 +126,79 @@ class ChatViewModel @Inject constructor(
     val chatHistory = _chatHistory.asStateFlow()
 
     fun loadHistory() {
+        searchHistory("")
         viewModelScope.launch { _chatHistory.update { store.summaries() } }
+    }
+
+    private val _historyQuery = MutableStateFlow("")
+    val historyQuery = _historyQuery.asStateFlow()
+
+    /** Conversations that contain the search text; null while there is nothing to search for. */
+    private val _historyMatches = MutableStateFlow<Set<Long>?>(null)
+    val historyMatches = _historyMatches.asStateFlow()
+    private var searchJob: Job? = null
+
+    fun searchHistory(query: String) {
+        _historyQuery.value = query
+        searchJob?.cancel()
+        if (query.isBlank()) {
+            _historyMatches.value = null
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(250) // wait for the typing to pause
+            _historyMatches.value = store.chatsContaining(query)
+        }
+    }
+
+    fun shareText() {
+        val messages = _state.value.messages
+        if (messages.isNotEmpty()) runCatching { exporter.shareText(messages) }
+    }
+
+    fun sharePdf() {
+        val messages = _state.value.messages
+        if (messages.isEmpty() || _state.value.exporting) return
+        _state.update { it.copy(exporting = true, error = null) }
+        viewModelScope.launch {
+            try {
+                exporter.sharePdf(messages)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = "PDF tidak bisa dibuat: ${e.message ?: "kesalahan tak dikenal"}") }
+            } finally {
+                _state.update { it.copy(exporting = false) }
+            }
+        }
+    }
+
+    /** Turns hands-free talking on or off. On starts listening right away. */
+    fun toggleVoiceMode() {
+        if (_state.value.voiceMode) {
+            _state.update { it.copy(voiceMode = false) }
+            listenJob?.cancel()
+            speaker.stop()
+            return
+        }
+        _state.update { it.copy(voiceMode = true) }
+        if (!_state.value.running && listenJob?.isActive != true) toggleListening()
+    }
+
+    /** In voice mode: reads the answer out, then opens the mic for the next question. */
+    private fun speakThenListen(answer: String) {
+        viewModelScope.launch {
+            speaker.say(answer)
+            // The voice can take a moment to start (the first time it also loads).
+            var waited = 0
+            while (!speaker.speaking && waited < SPEECH_START_TIMEOUT_MS) {
+                delay(100)
+                waited += 100
+            }
+            while (speaker.speaking) delay(200)
+            val state = _state.value
+            if (state.voiceMode && !state.running && listenJob?.isActive != true) toggleListening()
+        }
     }
 
     /** Opens a past conversation; a chat currently being answered is left running underneath. */
@@ -174,9 +252,13 @@ class ChatViewModel @Inject constructor(
                 speech.listen("id-ID", allowOnline = settings.settings.value.onlineSpeech).collect { heard ->
                     when (heard) {
                         is Heard.Partial -> _state.update { it.copy(listening = heard.text) }
-                        is Heard.Final -> _state.update {
-                            val said = (it.draft + " " + heard.text).trim()
-                            it.copy(draft = said, listening = null)
+                        is Heard.Final -> {
+                            _state.update {
+                                val said = (it.draft + " " + heard.text).trim()
+                                it.copy(draft = said, listening = null)
+                            }
+                            // Hands-free: no tap needed to send what was just said.
+                            if (_state.value.voiceMode && heard.text.isNotBlank()) onRunButton()
                         }
                     }
                 }
@@ -350,7 +432,14 @@ class ChatViewModel @Inject constructor(
                             }
                         }
                         is AnswerUpdate.Finished -> {
-                            update.message?.text?.takeIf { _state.value.readAloud }?.let(speaker::say)
+                            val answer = update.message?.text.orEmpty()
+                            if (answer.isNotBlank()) {
+                                if (_state.value.voiceMode) {
+                                    speakThenListen(answer)
+                                } else if (_state.value.readAloud) {
+                                    speaker.say(answer)
+                                }
+                            }
                             // The file size is how many GB of weights one token reads.
                             val speed = update.stats.writeTokensPerSecond
                             if (update.stats.generatedTokens >= MEASURE_AFTER && speed > 0) {
@@ -407,6 +496,7 @@ class ChatViewModel @Inject constructor(
         /** Short answers are mostly warm-up, so they do not count as a measurement. */
         const val MEASURE_AFTER = 24
         const val ANSWER_TOKENS = 1024
+        const val SPEECH_START_TIMEOUT_MS = 5000
     }
 
     private fun withDevice(stats: LiveStats) =

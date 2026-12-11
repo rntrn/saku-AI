@@ -1,7 +1,9 @@
 package com.ald.sakuai.data.settings
 
 import android.content.Context
+import com.ald.sakuai.domain.model.Accent
 import com.ald.sakuai.domain.model.Settings
+import com.ald.sakuai.domain.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,6 +24,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             .putInt("heatLimit", settings.heatLimit)
             .putBoolean("readAloud", settings.readAloud)
             .putBoolean("onlineSpeech", settings.onlineSpeech)
+            .putString("theme", settings.theme.name)
+            .putString("accent", settings.accent.name)
             .apply()
         _settings.value = settings
     }
@@ -35,6 +39,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             heatLimit = preferences.getInt("heatLimit", default.heatLimit),
             readAloud = preferences.getBoolean("readAloud", default.readAloud),
             onlineSpeech = preferences.getBoolean("onlineSpeech", default.onlineSpeech),
+            theme = ThemeMode.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: default.theme,
+            accent = Accent.entries.firstOrNull { it.name == preferences.getString("accent", null) } ?: default.accent,
         )
     }
 }

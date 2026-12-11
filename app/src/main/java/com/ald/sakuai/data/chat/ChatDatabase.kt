@@ -48,6 +48,10 @@ interface ChatDao {
     )
     suspend fun summaries(): List<ChatSummaryRow>
 
+    /** SQLite's LIKE ignores letter case for A–Z, which covers Indonesian and English. */
+    @Query("SELECT DISTINCT chatId FROM messages WHERE text LIKE :pattern ESCAPE '\\'")
+    suspend fun chatsMatching(pattern: String): List<Long>
+
     @Query("DELETE FROM messages WHERE chatId = :chatId")
     suspend fun delete(chatId: Long)
 }

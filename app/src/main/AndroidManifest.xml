@@ -16,12 +16,25 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Home-screen widget: one tap opens the chat ready to type. It never runs the model itself. -->
+        <receiver
+            android:name=".widget.QuickAskWidget"
+            android:exported="false"
+            android:label="Tanya Saku AI">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_ask_info" />
+        </receiver>
         <!-- Lets the phone's own camera app save a photo for "describe this photo"; no camera permission needed. -->
         <provider
             android:name="androidx.core.content.FileProvider"

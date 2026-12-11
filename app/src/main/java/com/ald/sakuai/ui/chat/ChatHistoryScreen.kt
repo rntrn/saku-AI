@@ -1,6 +1,16 @@
 package com.ald.sakuai.ui.chat
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,11 +43,16 @@ import java.util.Locale
 @Composable
 fun ChatHistoryScreen(
     chats: List<ChatSummary>,
+    query: String,
+    /** Chats whose messages contain [query]; null while nothing is being searched for. */
+    matches: Set<Long>?,
+    onQuery: (String) -> Unit,
     onBack: () -> Unit,
     onOpen: (Long) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     var toDelete by remember { mutableStateOf<ChatSummary?>(null) }
+    val shown = if (query.isBlank() || matches == null) chats else chats.filter { it.chatId in matches }
 
     ScreenScaffold {
         TopBar("", R.drawable.ic_back, onBack)
@@ -45,8 +60,15 @@ fun ChatHistoryScreen(
             "Riwayat chat",
             if (chats.isEmpty()) "Belum ada percakapan tersimpan." else "${chats.size} percakapan tersimpan di HP ini.",
         )
+        if (chats.isNotEmpty()) SearchField(query, onQuery)
+        if (query.isNotBlank() && matches != null && shown.isEmpty()) {
+            Text(
+                "Tidak ada chat yang memuat “${query.trim()}”.",
+                Modifier.padding(top = 16.dp), color = Saku.TextMuted, fontSize = 14.sp,
+            )
+        }
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            chats.forEach { chat ->
+            shown.forEach { chat ->
                 ChatRow(chat, onOpen = { onOpen(chat.chatId) }, onDelete = { toDelete = chat })
             }
         }
@@ -78,6 +100,36 @@ private fun ChatRow(chat: ChatSummary, onOpen: () -> Unit, onDelete: () -> Unit)
                 )
             }
             TextButton(onClick = onDelete) { Text("Hapus", color = Saku.Coral) }
+        }
+    }
+}
+
+/** Searches questions and answers, not just titles. */
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.padding(top = 16.dp).fillMaxWidth().clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(
+            value = query,
+            onValueChange = onQuery,
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Cari di riwayat" },
+            textStyle = TextStyle(color = Saku.Text, fontSize = 15.sp),
+            cursorBrush = SolidColor(Saku.Cyan),
+            singleLine = true,
+            decorationBox = { field ->
+                if (query.isEmpty()) Text("Cari kata di semua chat…", color = Saku.TextFaint, fontSize = 15.sp)
+                field()
+            },
+        )
+        if (query.isNotEmpty()) {
+            Text(
+                "×", Modifier.clickable { onQuery("") }.padding(start = 10.dp),
+                color = Saku.TextMuted, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
