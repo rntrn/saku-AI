@@ -68,6 +68,21 @@ Unit test:
 D:\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
+## Rilis
+
+Satu perintah, dijalankan di PC yang menandatangani rilis sebelumnya (kunci debug berbeda
+per PC; APK dari PC lain tidak bisa meng-update aplikasi yang sudah terpasang):
+
+```powershell
+.\scripts\release.ps1
+```
+
+Urutannya: git harus bersih → `git pull` → test unit → build APK → GitHub Release
+`vX.Y.Z` (APK `saku-ai-vX.Y.Z.apk`, teks dari bagian versi itu di `CHANGELOG.md`) →
+`main` dimajukan ke branch yang dirilis. Berhenti tanpa publikasi bila ada test gagal,
+versi sudah pernah dirilis, atau CHANGELOG belum punya bagian versinya.
+`-DryRun` hanya test dan build.
+
 ## Masalah umum
 
 | Gejala | Sebab dan solusi |

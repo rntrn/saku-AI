@@ -10,17 +10,19 @@ Chat AI di Android yang dirancang untuk berjalan 100% offline.
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3FB7EC?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7C6CF2?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-46C8F0?logo=jetpackcompose&logoColor=white)
-![Status](https://img.shields.io/badge/status-Fase%209%2B%3A%20markdown-FF8F66)
+![Versi](https://img.shields.io/github/v/release/rntrn/saku-AI?label=versi&color=7C6CF2)
 
 </div>
 
 > [!IMPORTANT]
 > Chat, unduhan model, pengaturan, proteksi panas, dan scan HP asli sudah jalan.
-> Chat bisa membaca file PDF/Word/teks, bicara dengan suara, membacakan jawaban, dan
-> menyimpan beberapa percakapan terpisah yang bisa dibuka lagi. Memakai font desain asli,
-> dan jawaban dengan judul/**bold**/daftar kini dirender rapi, bukan tanda baca mentah.
-> Chat sudah diuji di HP; sisanya **belum**. Benchmark pembanding (Fase 0) belum dijalankan,
-> lihat [BENCHMARK.md](BENCHMARK.md).
+> Chat bisa membaca file PDF/Word/teks, menjelaskan sampai 5 foto, bicara dan mendengar
+> (termasuk mode suara tanpa sentuh), menyimpan dan mencari percakapan lama, serta
+> membagikannya sebagai teks atau PDF. Tampilan bisa gelap atau terang dengan 5 warna aksen.
+> Chat dan foto sudah diuji di HP; sebagian fitur lain **belum**. Benchmark pembanding
+> (Fase 0) belum dijalankan, lihat [BENCHMARK.md](BENCHMARK.md).
+> Perubahan tiap versi ada di [CHANGELOG.md](CHANGELOG.md); APK ada di
+> [Releases](https://github.com/rntrn/saku-AI/releases).
 
 ## Tampilan
 
@@ -103,6 +105,25 @@ Ikon jam di Chat membuka daftar semua percakapan tersimpan, dengan cuplikan pesa
 pertama dan waktu terakhir dibalas. Ketuk salah satu untuk membukanya lagi;
 "Hapus" membuang percakapan itu permanen dari HP.
 
+Kolom **Cari** di atas daftar mencari kata di semua pertanyaan dan jawaban, bukan hanya judul.
+
+## Foto
+
+Ikon foto di Chat (muncul bila model punya bagian foto, mis. Gemma 4 E2B atau
+Qwen3.5-4B Uncensored) mengambil gambar dari kamera atau galeri, **sampai 5 foto** sekaligus.
+Foto dibaca di HP; tidak ada yang diunggah.
+
+## Bagikan chat
+
+Menu **⋮** di Chat → **Bagikan chat sebagai teks** atau **Simpan chat sebagai PDF**.
+Keduanya membuka menu bagikan Android (simpan ke Files, kirim ke WhatsApp, dll.). Isi file
+lampiran dan "Pemikiran" model tidak ikut.
+
+## Widget
+
+Tahan layar utama → Widget → **Tanya Saku AI**. Satu ketukan membuka Chat dengan keyboard siap.
+Widget tidak menjalankan model sendiri, supaya HP tetap ringan.
+
 ## Bicara dan dengar
 
 - Tombol mikrofon di Chat mengubah suara jadi teks, memakai pengenal suara bawaan HP.
@@ -112,6 +133,9 @@ pertama dan waktu terakhir dibalas. Ketuk salah satu untuk membukanya lagi;
   suara bawaan HP (bukan ke Saku AI atau internet di luar HP).
 - **"Baca jawaban keras-keras"** di Pengaturan membacakan jawaban model dengan pembaca
   layar bawaan Android; tidak mengunduh suara apa pun.
+- **Mode suara tanpa sentuh** (menu ⋮ di Chat): bicara → pesan terkirim sendiri → jawaban
+  dibacakan → mikrofon terbuka lagi. Ketuk **Matikan** di bar Mode suara untuk berhenti.
+- Jawaban dan suara baca mengikuti bahasa pertanyaan (Indonesia atau Inggris).
 
 ## Mengenali HP
 
@@ -129,10 +153,12 @@ menggantikan perkiraan untuk semua model berikutnya.
 
 ## Pengaturan
 
-Ketuk ikon geser di kanan atas Chat.
+Menu **⋮** di kanan atas Chat → **Pengaturan & tema**.
 
 | Pilihan | Artinya |
 |---|---|
+| Tema | Ikuti HP, Ikuti jam (gelap 18.00–06.00), Gelap, atau Terang. |
+| Warna aksen | Ungu, Biru, Hijau, Jingga, atau Merah muda. |
 | Thread CPU | Otomatis memakai core cepat HP. Lebih banyak belum tentu lebih cepat. |
 | Panjang konteks | Seberapa banyak percakapan yang diingat. Lebih panjang memakai RAM lebih banyak. |
 | Gaya jawaban | Tepat untuk fakta dan kode, Kreatif untuk ide. |
@@ -156,6 +182,8 @@ diperiksa dengan SHA-256). Chat berjalan offline.
 - [ ] **Fase 3** — Chat dengan token mengalir dan riwayat *(kode selesai, menunggu uji di HP)*
 - [ ] **Fase 4** — Scan HP asli dan unduh model *(kode selesai, menunggu uji di HP)*
 - [ ] **Fase 5** — Pengaturan, mode Think, proteksi panas, ikon *(kode selesai, menunggu uji di HP)*
+- [x] **Fase 10** — Jelaskan foto (diuji di HP), sampai 5 foto, jawaban ikut bahasa pertanyaan
+- [ ] **Fase 11** — Tema gelap/terang + aksen, mode suara, cari riwayat, bagikan chat, widget *(build lolos, menunggu uji di HP)*
 
 Rinciannya di [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -169,6 +197,21 @@ Rinciannya di [docs/ROADMAP.md](docs/ROADMAP.md).
 | [Desain UI](docs/UI.md) | Layar, warna, tipografi |
 | [Peta jalan](docs/ROADMAP.md) | Fase, kriteria selesai, risiko |
 | [Benchmark](docs/BENCHMARK.md) | Hasil ukur di HP (belum ada) |
+| [Catatan rilis](CHANGELOG.md) | Isi tiap versi; dipakai sebagai teks rilis GitHub |
+
+## Rilis (satu langkah)
+
+Di PC yang menandatangani rilis sebelumnya (supaya HP bisa update tanpa uninstall):
+
+```powershell
+.\scripts\release.ps1
+```
+
+Skrip ini: memastikan git bersih → test → build APK → membuat GitHub Release `vX.Y.Z`
+dengan APK dan catatan dari [CHANGELOG.md](CHANGELOG.md) → memajukan `main`.
+Tidak ada yang dipublikasikan bila satu test pun gagal. Coba tanpa publikasi:
+`.\scripts\release.ps1 -DryRun`. Sebelum rilis: naikkan `versionName`/`versionCode` di
+`app/build.gradle.kts` dan tulis bagian versinya di CHANGELOG.md.
 
 ## Teknologi
 
