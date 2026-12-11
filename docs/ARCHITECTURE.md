@@ -125,6 +125,14 @@ sequenceDiagram
   supaya layar riwayat bisa memerintahkan percakapan yang sama untuk berpindah `chatId`
   tanpa kehilangan status sedang menulis bila ada.
 
+## Markdown jawaban
+
+- `domain/Markdown.kt` memecah jawaban jadi `Segment.Text`/`Segment.Code` di batas ```` ``` ````.
+- `ChatScreen.kt` punya `MarkdownBlock` yang merender tiap `Segment.Text`: baris `#`/`##`/`###`
+  jadi judul, `- `/`* ` jadi bullet, sisanya digabung jadi satu paragraf.
+- `parseInline` menangani gaya di dalam baris (`**bold**`, `` `kode` ``) lewat `buildAnnotatedString`,
+  dipakai di semua jenis baris (judul, bullet, paragraf) supaya konsisten.
+
 ## Bicara dan dengar
 
 - `SpeechInput` memakai `SpeechRecognizer.createOnDeviceSpeechRecognizer` bila tersedia

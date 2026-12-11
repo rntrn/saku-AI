@@ -52,8 +52,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -201,13 +205,98 @@ private fun AnswerBubble(text: String, reasoning: String, status: String? = null
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     segments(text).forEach {
                         when (it) {
-                            is Segment.Text -> Text(it.text, fontSize = 15.sp, lineHeight = 22.sp)
+                            is Segment.Text -> MarkdownBlock(it.text)
                             is Segment.Code -> CodeBlock(it.language, it.code)
                         }
                     }
                 }
             }
             status?.let { Text(it, Modifier.padding(top = 8.dp), color = Saku.TextFaint, fontSize = 12.sp) }
+        }
+    }
+}
+
+/** Renders # headings, * / - bullet lists, and inline **bold** / `code` within one answer paragraph. */
+@Composable
+private fun MarkdownBlock(text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val paragraph = StringBuilder()
+
+        @Composable
+        fun flushParagraph() {
+            if (paragraph.isNotEmpty()) {
+                Text(parseInline(paragraph.toString()), fontSize = 15.sp, lineHeight = 22.sp)
+                paragraph.clear()
+            }
+        }
+
+        for (rawLine in text.lines()) {
+            val line = rawLine.trim()
+            when {
+                line.isEmpty() -> flushParagraph()
+                line.startsWith("### ") -> {
+                    flushParagraph()
+                    Text(parseInline(line.removePrefix("### ")), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                line.startsWith("## ") -> {
+                    flushParagraph()
+                    Text(parseInline(line.removePrefix("## ")), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                line.startsWith("# ") -> {
+                    flushParagraph()
+                    Text(parseInline(line.removePrefix("# ")), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                line.startsWith("- ") || line.startsWith("* ") -> {
+                    flushParagraph()
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("•", fontSize = 15.sp)
+                        Text(parseInline(line.drop(2)), fontSize = 15.sp, lineHeight = 22.sp)
+                    }
+                }
+                else -> {
+                    if (paragraph.isNotEmpty()) paragraph.append(" ")
+                    paragraph.append(line)
+                }
+            }
+        }
+        flushParagraph()
+    }
+}
+
+/** Turns **bold** and `code` markers into styled spans; everything else passes through as-is. */
+private fun parseInline(text: String): AnnotatedString = buildAnnotatedString {
+    var i = 0
+    while (i < text.length) {
+        when {
+            text.startsWith("**", i) -> {
+                val end = text.indexOf("**", i + 2)
+                if (end == -1) {
+                    append(text.substring(i))
+                    i = text.length
+                } else {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(i + 2, end)) }
+                    i = end + 2
+                }
+            }
+            text[i] == '`' -> {
+                val end = text.indexOf('`', i + 1)
+                if (end == -1) {
+                    append(text.substring(i))
+                    i = text.length
+                } else {
+                    withStyle(SpanStyle(fontFamily = Saku.Mono, background = Saku.CodeBackground)) {
+                        append(text.substring(i + 1, end))
+                    }
+                    i = end + 1
+                }
+            }
+            else -> {
+                val boldAt = text.indexOf("**", i)
+                val codeAt = text.indexOf('`', i)
+                val next = listOf(boldAt, codeAt).filter { it >= 0 }.minOrNull() ?: text.length
+                append(text.substring(i, next))
+                i = next
+            }
         }
     }
 }

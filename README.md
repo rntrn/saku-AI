@@ -10,14 +10,15 @@ Chat AI di Android yang dirancang untuk berjalan 100% offline.
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3FB7EC?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7C6CF2?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-46C8F0?logo=jetpackcompose&logoColor=white)
-![Status](https://img.shields.io/badge/status-Fase%209%2B%3A%20font%20desain-FF8F66)
+![Status](https://img.shields.io/badge/status-Fase%209%2B%3A%20markdown-FF8F66)
 
 </div>
 
 > [!IMPORTANT]
 > Chat, unduhan model, pengaturan, proteksi panas, dan scan HP asli sudah jalan.
 > Chat bisa membaca file PDF/Word/teks, bicara dengan suara, membacakan jawaban, dan
-> menyimpan beberapa percakapan terpisah yang bisa dibuka lagi. Memakai font desain asli.
+> menyimpan beberapa percakapan terpisah yang bisa dibuka lagi. Memakai font desain asli,
+> dan jawaban dengan judul/**bold**/daftar kini dirender rapi, bukan tanda baca mentah.
 > Chat sudah diuji di HP; sisanya **belum**. Benchmark pembanding (Fase 0) belum dijalankan,
 > lihat [BENCHMARK.md](BENCHMARK.md).
 
