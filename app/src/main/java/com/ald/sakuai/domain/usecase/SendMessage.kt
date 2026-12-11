@@ -33,22 +33,22 @@ class SendMessage @Inject constructor(
     private val engine: LlmEngine,
 ) {
     /**
-     * With [photo] the model answers about that one image only, without the earlier history;
-     * the photo itself is not stored, so later questions no longer see it.
+     * With [photos] (JPEG) the model answers about those images only, without the earlier history;
+     * the photos themselves are not stored, so later questions no longer see them.
      */
     operator fun invoke(
         chatId: Long,
         text: String,
         options: GenerationOptions,
         document: Document? = null,
-        photo: ByteArray? = null,
+        photos: List<ByteArray> = emptyList(),
     ): Flow<AnswerUpdate> = flow {
         val question = ChatMessage(
             chatId = chatId,
             fromUser = true,
             text = text,
             attachment = document?.text.orEmpty(),
-            attachmentName = if (photo != null) PHOTO_LABEL else document?.name.orEmpty(),
+            attachmentName = if (photos.isNotEmpty()) photoLabel(photos.size) else document?.name.orEmpty(),
         )
         emit(AnswerUpdate.Sent(store.save(question)))
 
@@ -66,8 +66,9 @@ class SendMessage @Inject constructor(
         }
 
         try {
-            val events = if (photo != null) {
-                engine.describeImage(photo, text.ifBlank { DEFAULT_PHOTO_PROMPT }, options)
+            val events = if (photos.isNotEmpty()) {
+                val prompt = text.ifBlank { if (photos.size == 1) DEFAULT_PHOTO_PROMPT else DEFAULT_PHOTOS_PROMPT }
+                engine.describeImage(photos, prompt, options)
             } else {
                 engine.generate(turns(store.messages(chatId)), options)
             }
@@ -114,8 +115,13 @@ class SendMessage @Inject constructor(
     }
 
     companion object {
-        /** Shown on the question bubble instead of a file name. */
-        const val PHOTO_LABEL = "Foto"
+        const val MAX_PHOTOS = 5
         const val DEFAULT_PHOTO_PROMPT = "Jelaskan isi foto ini dalam Bahasa Indonesia."
+        const val DEFAULT_PHOTOS_PROMPT = "Jelaskan isi foto-foto ini dalam Bahasa Indonesia."
+
+        /** Shown on the question bubble instead of a file name. */
+        fun photoLabel(count: Int) = if (count == 1) "Foto" else "$count foto"
+
+        fun isPhotoLabel(name: String) = name == "Foto" || name.endsWith(" foto")
     }
 }

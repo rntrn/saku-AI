@@ -57,8 +57,8 @@ data class ChatState(
     val messages: List<ChatMessage> = emptyList(),
     /** A file waiting to be sent with the next message. */
     val document: Document? = null,
-    /** A photo waiting to be sent; only one of [document] and [photo] is set. */
-    val photo: Photo? = null,
+    /** Photos waiting to be sent (at most [SendMessage.MAX_PHOTOS]); never together with [document]. */
+    val photos: List<Photo> = emptyList(),
     /** The active model can describe photos (its vision part is on the phone). */
     val photoSupported: Boolean = false,
     val reading: Boolean = false,
@@ -90,7 +90,7 @@ class ChatViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val overrides: DeviceOverrides,
     private val documents: DocumentReader,
-    private val photos: PhotoReader,
+    private val photoReader: PhotoReader,
     private val catalog: CatalogRepository,
     private val speech: SpeechInput,
     private val speaker: Speaker,
@@ -131,7 +131,7 @@ class ChatViewModel @Inject constructor(
         if (id > maxChatId) maxChatId = id
         viewModelScope.launch {
             val messages = store.messages(chatId)
-            _state.update { it.copy(messages = messages, draft = "", document = null, photo = null, error = null) }
+            _state.update { it.copy(messages = messages, draft = "", document = null, photos = emptyList(), error = null) }
         }
     }
 
@@ -142,7 +142,7 @@ class ChatViewModel @Inject constructor(
             if (id == chatId && !_state.value.running) {
                 maxChatId++
                 chatId = maxChatId
-                _state.update { it.copy(messages = emptyList(), draft = "", document = null, photo = null, error = null) }
+                _state.update { it.copy(messages = emptyList(), draft = "", document = null, photos = emptyList(), error = null) }
             }
         }
     }
@@ -201,7 +201,7 @@ class ChatViewModel @Inject constructor(
             try {
                 val budget = documentBudget(settings.settings.value.contextSize, ANSWER_TOKENS)
                 val document = documents.read(uri, budget)
-                _state.update { it.copy(document = document, photo = null) }
+                _state.update { it.copy(document = document, photos = emptyList()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -214,13 +214,21 @@ class ChatViewModel @Inject constructor(
 
     fun removeDocument() = _state.update { it.copy(document = null) }
 
-    fun attachPhoto(uri: Uri) {
-        if (_state.value.reading || _state.value.running) return
+    /** Adds photos after those already chosen; anything past [SendMessage.MAX_PHOTOS] is left out. */
+    fun attachPhotos(uris: List<Uri>) {
+        if (uris.isEmpty() || _state.value.reading || _state.value.running) return
+        val room = SendMessage.MAX_PHOTOS - _state.value.photos.size
+        if (room <= 0) return
         _state.update { it.copy(reading = true, error = null) }
         viewModelScope.launch {
             try {
-                val photo = Photo(photos.read(uri))
-                _state.update { it.copy(photo = photo, document = null) }
+                for (uri in uris.take(room)) {
+                    val photo = Photo(photoReader.read(uri))
+                    _state.update { it.copy(photos = (it.photos + photo).take(SendMessage.MAX_PHOTOS), document = null) }
+                }
+                if (uris.size > room) {
+                    _state.update { it.copy(error = "Maksimal ${SendMessage.MAX_PHOTOS} foto; sisanya tidak dilampirkan.") }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -231,7 +239,7 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun removePhoto() = _state.update { it.copy(photo = null) }
+    fun removePhoto(photo: Photo) = _state.update { it.copy(photos = it.photos - photo) }
 
     /** The active model's vision part, if the catalog knows one and it is complete on the phone. */
     private fun mmprojFor(model: File): File? {
@@ -246,7 +254,7 @@ class ChatViewModel @Inject constructor(
         if (_state.value.running || _state.value.messages.isEmpty()) return
         maxChatId++
         chatId = maxChatId
-        _state.update { it.copy(messages = emptyList(), draft = "", document = null, photo = null, error = null) }
+        _state.update { it.copy(messages = emptyList(), draft = "", document = null, photos = emptyList(), error = null) }
     }
 
     fun onRunButton() {
@@ -256,12 +264,12 @@ class ChatViewModel @Inject constructor(
         }
         val text = _state.value.draft.trim()
         val document = _state.value.document
-        val photo = _state.value.photo
+        val photos = _state.value.photos
         val file = models.active()
-        if ((text.isEmpty() && document == null && photo == null) || file == null) return
+        if ((text.isEmpty() && document == null && photos.isEmpty()) || file == null) return
         val think = _state.value.think
         _state.update {
-            it.copy(draft = "", document = null, photo = null, error = null, streaming = Streaming(status = "Memuat model…"))
+            it.copy(draft = "", document = null, photos = emptyList(), error = null, streaming = Streaming(status = "Memuat model…"))
         }
 
         job = viewModelScope.launch {
@@ -275,11 +283,15 @@ class ChatViewModel @Inject constructor(
                     mmprojPath = mmprojFor(file)?.absolutePath,
                 )
                 if (engine.loaded != config) engine.load(config)
-                // Checked before anything is stored, so the question and photo can be given back.
-                check(photo == null || engine.visionReady) {
+                // Checked before anything is stored, so the question and photos can be given back.
+                check(photos.isEmpty() || engine.visionReady) {
                     "Model ini belum bisa membaca foto. Unduh bagian fotonya di layar Model."
                 }
-                val reading = if (photo != null) "Membaca foto…" else "Membaca pertanyaan…"
+                val reading = when (photos.size) {
+                    0 -> "Membaca pertanyaan…"
+                    1 -> "Membaca foto…"
+                    else -> "Membaca ${photos.size} foto…"
+                }
                 _state.update { it.copy(streaming = Streaming(status = reading)) }
                 generating = true
                 var firstToken = 0L
@@ -294,7 +306,7 @@ class ChatViewModel @Inject constructor(
                     temperature = chosen.temperature,
                     heat = { heatOf(device.batteryCelsius(), chosen.heatLimit, device.thermalStatus()) },
                 )
-                sendMessage(chatId, text, options, document, photo?.jpeg).collect { update ->
+                sendMessage(chatId, text, options, document, photos.map(Photo::jpeg)).collect { update ->
                     when (update) {
                         is AnswerUpdate.Sent -> _state.update { it.copy(messages = it.messages + update.message) }
                         is AnswerUpdate.Reading -> _state.update {
@@ -355,7 +367,7 @@ class ChatViewModel @Inject constructor(
                     }
                 }
             } catch (e: CancellationException) {
-                if (!generating) _state.update { it.copy(draft = text, document = document, photo = photo) }
+                if (!generating) _state.update { it.copy(draft = text, document = document, photos = photos) }
                 throw e
             } catch (e: Exception) {
                 val messages = store.messages(chatId)
@@ -366,7 +378,7 @@ class ChatViewModel @Inject constructor(
                         messages = messages,
                         draft = if (unsent) text else it.draft,
                         document = if (unsent) document else it.document,
-                        photo = if (unsent) photo else it.photo,
+                        photos = if (unsent) photos else it.photos,
                         error = e.message ?: "Terjadi kesalahan.",
                     )
                 }

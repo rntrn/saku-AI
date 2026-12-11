@@ -148,6 +148,10 @@ sequenceDiagram
   (penanda media + pertanyaan), memecahnya dengan `mtmd_tokenize_from_parts` (teks dari template
   tetap boleh berisi token khusus, teks pengguna tidak), lalu `mtmd_helper_eval_chunks`. Setelah itu
   `nativeNext` menulis jawaban persis seperti chat teks.
+- Sampai 5 foto per pesan (`SendMessage.MAX_PHOTOS`): satu penanda media per foto, berurutan.
+  Sebelum dibaca, `nativeDescribeImage` mengecek posisi token semua foto masih muat di konteks
+  (dikurangi ruang jawaban); kalau tidak, kembali `-2` dengan pesan jelas, bukan gagal di tengah.
+  Foto dibaca bergantian, jadi RAM puncak hampir sama dengan satu foto; yang bertambah waktunya.
 - Batasan sengaja: jawaban foto **tidak** memakai riwayat chat, dan foto tidak disimpan. Pertanyaan
   lanjutan berikutnya hanya melihat teks tanya-jawab sebelumnya, bukan fotonya.
 - Gagal memuat mmproj hanya mematikan fitur foto; chat teks tetap jalan.

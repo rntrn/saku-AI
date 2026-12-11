@@ -81,16 +81,22 @@ class LlamaEngine @Inject constructor(@ApplicationContext private val context: C
         }
     }.flowOn(dispatcher)
 
-    override fun describeImage(imageBytes: ByteArray, prompt: String, options: GenerationOptions): Flow<GenerationEvent> = flow {
+    override fun describeImage(images: List<ByteArray>, prompt: String, options: GenerationOptions): Flow<GenerationEvent> = flow {
         mutex.withLock {
             check(handle != 0L) { "Belum ada model yang dimuat." }
             check(visionReady) { "Model ini belum bisa membaca foto." }
             stopRequested = false
             native.nativeResetStop()
             val started = native.nativeDescribeImage(
-                handle, imageBytes, prompt.encodeToByteArray(), options.maxTokens, options.temperature,
+                handle, images.toTypedArray(), prompt.encodeToByteArray(), options.maxTokens, options.temperature,
             )
-            check(started >= 0) { if (started == -5) "Foto tidak bisa dibaca." else "Gagal memproses foto." }
+            check(started >= 0) {
+                when (started) {
+                    -2 -> "Foto terlalu banyak untuk ukuran konteks. Kurangi foto, atau besarkan konteks di Pengaturan."
+                    -5 -> "Ada foto yang tidak bisa dibaca."
+                    else -> "Gagal memproses foto."
+                }
+            }
             streamAnswer(options)
             emitDone()
         }

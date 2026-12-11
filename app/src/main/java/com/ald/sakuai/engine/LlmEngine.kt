@@ -68,11 +68,11 @@ interface LlmEngine {
     fun generate(turns: List<ChatTurn>, options: GenerationOptions = GenerationOptions()): Flow<GenerationEvent>
 
     /**
-     * Describes [imageBytes] for [prompt]: one photo, one question, no conversation history
-     * (the model cannot look at an earlier photo again once a new message starts).
+     * Answers [prompt] about [images] (JPEG): the photos, one question, no conversation history
+     * (the model cannot look at earlier photos again once a new message starts).
      * The flow ends with [GenerationEvent.Done], also after [stop].
      */
-    fun describeImage(imageBytes: ByteArray, prompt: String, options: GenerationOptions = GenerationOptions()): Flow<GenerationEvent>
+    fun describeImage(images: List<ByteArray>, prompt: String, options: GenerationOptions = GenerationOptions()): Flow<GenerationEvent>
 
     /** Safe to call from any thread. */
     fun stop()

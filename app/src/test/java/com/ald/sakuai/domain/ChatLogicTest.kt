@@ -39,7 +39,7 @@ private class FakeEngine(private val pieces: List<String>, private val thinking:
         pieces.forEach { emit(GenerationEvent.Token(it)) }
         emit(GenerationEvent.Done(GenerationStats(10, 0.5, pieces.size, 1.0)))
     }
-    override fun describeImage(imageBytes: ByteArray, prompt: String, options: GenerationOptions) =
+    override fun describeImage(images: List<ByteArray>, prompt: String, options: GenerationOptions) =
         flow<GenerationEvent> { error("not used in these tests") }
     override fun stop() = Unit
     override fun unload() = Unit

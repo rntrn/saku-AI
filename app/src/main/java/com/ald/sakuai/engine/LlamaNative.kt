@@ -21,10 +21,10 @@ internal object LlamaNative {
         maxTokens: Int,
         temperature: Float,
     ): Int
-    /** One-shot "describe this photo": one image, one question, no history. 0, or a negative error code. */
+    /** One-shot "describe these photos": the photos, one question, no history. 0, or a negative error code. */
     external fun nativeDescribeImage(
         handle: Long,
-        imageBytes: ByteArray,
+        images: Array<ByteArray>,
         promptUtf8: ByteArray,
         maxTokens: Int,
         temperature: Float,

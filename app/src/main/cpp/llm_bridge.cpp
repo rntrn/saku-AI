@@ -266,12 +266,13 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeStart(
     return 0;
 }
 
-// Starts a one-shot "describe this photo" answer: one image, one question, no history.
+// Starts a one-shot "describe these photos" answer: the photos, one question, no history.
 // After this call succeeds, nativeNext() streams the answer exactly like a text prompt does.
-// Returns 0, or a negative error code (vision not loaded, bad image, or tokenize/decode failure).
+// Returns 0, or a negative error code: -2 the photos do not fit in the context, -4 vision not
+// loaded, -5 a photo is unreadable, -6/-7 tokenize/decode failure.
 JNIEXPORT jint JNICALL
 Java_com_ald_sakuai_engine_LlamaNative_nativeDescribeImage(
-        JNIEnv * env, jobject, jlong handle, jbyteArray image_bytes, jbyteArray prompt_bytes,
+        JNIEnv * env, jobject, jlong handle, jobjectArray images, jbyteArray prompt_bytes,
         jint max_tokens, jfloat temperature) {
     Session & s = *reinterpret_cast<Session *>(handle);
     if (!s.mtmd) return -4;
@@ -279,19 +280,30 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeDescribeImage(
     std::string prompt(env->GetArrayLength(prompt_bytes), '\0');
     env->GetByteArrayRegion(prompt_bytes, 0, static_cast<jsize>(prompt.size()), reinterpret_cast<jbyte *>(prompt.data()));
 
-    std::vector<uint8_t> image(env->GetArrayLength(image_bytes));
-    env->GetByteArrayRegion(image_bytes, 0, static_cast<jsize>(image.size()), reinterpret_cast<jbyte *>(image.data()));
+    const jsize count = env->GetArrayLength(images);
+    if (count <= 0) return -5;
 
     try {
-        const mtmd_helper_bitmap_wrapper wrapper = mtmd_helper_bitmap_init_from_buf(
-                s.mtmd.get(), image.data(), image.size(), /*placeholder=*/false, mtmd_helper_init_opt_default());
-        if (!wrapper.bitmap) return -5; // not a readable image
-        const mtmd::bitmap bitmap(wrapper.bitmap);
+        std::vector<mtmd::bitmap> bitmaps;
+        bitmaps.reserve(count);
+        for (jsize i = 0; i < count; i++) {
+            auto bytes = static_cast<jbyteArray>(env->GetObjectArrayElement(images, i));
+            std::vector<uint8_t> image(env->GetArrayLength(bytes));
+            env->GetByteArrayRegion(bytes, 0, static_cast<jsize>(image.size()), reinterpret_cast<jbyte *>(image.data()));
+            env->DeleteLocalRef(bytes);
+            const mtmd_helper_bitmap_wrapper wrapper = mtmd_helper_bitmap_init_from_buf(
+                    s.mtmd.get(), image.data(), image.size(), /*placeholder=*/false, mtmd_helper_init_opt_default());
+            if (!wrapper.bitmap) return -5; // bitmaps read so far are freed by their wrappers
+            bitmaps.emplace_back(wrapper.bitmap);
+        }
 
+        // One marker per photo, in order; each is replaced by that photo's tokens.
         const std::string marker = mtmd_default_marker();
+        std::string content;
+        for (jsize i = 0; i < count; i++) content += marker + "\n";
         std::vector<common_chat_msg> messages(1);
         messages[0].role = "user";
-        messages[0].content = marker + "\n" + prompt;
+        messages[0].content = content + prompt;
 
         common_chat_templates_inputs inputs;
         inputs.messages = messages;
@@ -304,34 +316,36 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeDescribeImage(
         s.think_open = false; // a one-shot photo prompt never starts mid-thinking-block
 
         // mtmd_tokenize_from_parts() needs every text slice to stay alive until the call below,
-        // so their storage ([owned]) is reserved up front: at most two slices per template part
-        // (the text before and after the media marker), never reallocated while texts/input_parts
-        // still hold pointers into it.
+        // so their storage ([owned]) is reserved up front and never reallocated while texts and
+        // input_parts hold pointers into it. A template part with k markers gives at most k + 1
+        // slices, so all parts together give at most parts + photos slices.
+        const size_t max_slices = params.prompt.parts.size() + bitmaps.size() + 1;
         std::vector<std::string> owned;
-        owned.reserve(params.prompt.parts.size() * 2 + 1);
+        owned.reserve(max_slices);
         std::vector<mtmd_input_text> texts;
-        texts.reserve(owned.capacity());
+        texts.reserve(max_slices);
         std::vector<mtmd_input_part> input_parts;
-        input_parts.reserve(owned.capacity());
+        input_parts.reserve(max_slices + bitmaps.size());
 
         auto add_text = [&](std::string text, bool parse_special) {
+            if (text.empty() || owned.size() == owned.capacity()) return;
             owned.push_back(std::move(text));
             texts.push_back({owned.back().c_str(), owned.back().size(), false, parse_special});
             input_parts.push_back({&texts.back(), nullptr});
         };
 
+        size_t next_bitmap = 0;
         for (const auto & part : params.prompt.parts) {
-            const size_t pos = part.text.find(marker);
-            if (pos == std::string::npos) {
-                add_text(part.text, !part.is_input);
-                continue;
+            size_t from = 0;
+            size_t pos;
+            while ((pos = part.text.find(marker, from)) != std::string::npos && next_bitmap < bitmaps.size()) {
+                add_text(part.text.substr(from, pos - from), !part.is_input);
+                input_parts.push_back({nullptr, bitmaps[next_bitmap++].ptr.get()});
+                from = pos + marker.size();
             }
-            if (pos > 0) add_text(part.text.substr(0, pos), !part.is_input);
-            input_parts.push_back({nullptr, bitmap.ptr.get()});
-            if (pos + marker.size() < part.text.size()) {
-                add_text(part.text.substr(pos + marker.size()), !part.is_input);
-            }
+            add_text(part.text.substr(from), !part.is_input);
         }
+        if (next_bitmap != bitmaps.size()) return -6; // the template dropped a marker
 
         std::vector<const mtmd_input_part *> part_ptrs;
         part_ptrs.reserve(input_parts.size());
@@ -341,6 +355,11 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeDescribeImage(
         const int32_t tokenize_result = mtmd_tokenize_from_parts(
                 s.mtmd.get(), chunks.ptr.get(), part_ptrs.data(), part_ptrs.size(), /*add_special=*/true);
         if (tokenize_result != 0) return -6;
+
+        // Checked before decoding: overflowing the context mid-photo would fail far less clearly.
+        const int context = static_cast<int>(llama_n_ctx(s.ctx));
+        const int reserve = std::min(static_cast<int>(max_tokens), context / 4);
+        if (static_cast<int>(mtmd_helper_get_n_pos(chunks.ptr.get())) > context - reserve) return -2;
 
         llama_memory_clear(llama_get_memory(s.ctx), true);
         if (s.sampler) llama_sampler_free(s.sampler);

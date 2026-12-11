@@ -7,8 +7,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -91,8 +93,8 @@ fun ChatScreen(
     onThink: () -> Unit,
     onAttach: (Uri) -> Unit,
     onRemoveDocument: () -> Unit,
-    onAttachPhoto: (Uri) -> Unit,
-    onRemovePhoto: () -> Unit,
+    onAttachPhotos: (List<Uri>) -> Unit,
+    onRemovePhoto: (Photo) -> Unit,
     onMic: () -> Unit,
     onStopSpeaking: () -> Unit,
     onHistory: () -> Unit,
@@ -126,9 +128,15 @@ fun ChatScreen(
 
         StatsBar(state.stats)
 
-        // reverseLayout keeps the newest text in view.
+        // reverseLayout puts the newest item at index 0, at the bottom. A new item there would
+        // otherwise appear below the screen, since the list stays anchored on the item it showed.
+        val listState = rememberLazyListState()
+        LaunchedEffect(state.messages.size, state.streaming != null, state.error) {
+            listState.animateScrollToItem(0)
+        }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
+            state = listState,
             reverseLayout = true,
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
         ) {
@@ -146,7 +154,7 @@ fun ChatScreen(
             )
             PrimaryButton("Pilih file model", onClick = onPickModel)
         } else {
-            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onAttachPhoto, onRemovePhoto, onMic, onRun)
+            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onAttachPhotos, onRemovePhoto, onMic, onRun)
         }
     }
 }
@@ -189,7 +197,7 @@ private fun UserBubble(text: String, attachmentName: String = "") {
                 Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                val isPhoto = attachmentName == SendMessage.PHOTO_LABEL
+                val isPhoto = SendMessage.isPhotoLabel(attachmentName)
                 Icon(
                     painterResource(if (isPhoto) R.drawable.ic_photo else R.drawable.ic_file), contentDescription = "Lampiran",
                     tint = Saku.TextFaint, modifier = Modifier.size(14.dp),
@@ -314,6 +322,30 @@ private fun parseInline(text: String): AnnotatedString = buildAnnotatedString {
     }
 }
 
+@Composable
+private fun PhotoThumb(photo: Photo, number: Int, onRemove: () -> Unit) {
+    val preview = remember(photo) { BitmapFactory.decodeByteArray(photo.jpeg, 0, photo.jpeg.size)?.asImageBitmap() }
+    Box(Modifier.size(54.dp)) {
+        if (preview != null) {
+            Image(
+                preview, contentDescription = "Foto $number",
+                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop,
+            )
+        } else {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Saku.Card))
+        }
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(2.dp).size(20.dp).clip(RoundedCornerShape(10.dp))
+                .background(Saku.Background.copy(alpha = 0.8f))
+                .clickable(role = Role.Button, onClick = onRemove)
+                .semantics { contentDescription = "Hapus foto $number" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("×", color = Saku.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
 /** Closed by default; the answer matters more than how the model got there. */
 @Composable
 private fun Reasoning(text: String) {
@@ -359,8 +391,8 @@ private fun InputBar(
     onThink: () -> Unit,
     onAttach: (Uri) -> Unit,
     onRemoveDocument: () -> Unit,
-    onAttachPhoto: (Uri) -> Unit,
-    onRemovePhoto: () -> Unit,
+    onAttachPhotos: (List<Uri>) -> Unit,
+    onRemovePhoto: (Photo) -> Unit,
     onMic: () -> Unit,
     onRun: () -> Unit,
 ) {
@@ -371,9 +403,13 @@ private fun InputBar(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onAttach) }
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
-        if (saved) cameraUri?.let(onAttachPhoto)
+        if (saved) cameraUri?.let { onAttachPhotos(listOf(it)) }
     }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(onAttachPhoto) }
+    // The ViewModel keeps only as many as still fit, and says so.
+    val gallery = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(SendMessage.MAX_PHOTOS),
+    ) { onAttachPhotos(it) }
+    val photoRoom = SendMessage.MAX_PHOTOS - state.photos.size
     var photoMenu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(22.dp)
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape).padding(10.dp)) {
@@ -410,26 +446,19 @@ private fun InputBar(
                 )
             }
         }
-        state.photo?.let { photo ->
-            val preview = remember(photo) { BitmapFactory.decodeByteArray(photo.jpeg, 0, photo.jpeg.size)?.asImageBitmap() }
-            Row(
+        if (state.photos.isNotEmpty()) {
+            Column(
                 Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp))
                     .background(Saku.Tile).padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (preview != null) {
-                    Image(
-                        preview, contentDescription = "Foto terlampir",
-                        Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop,
-                    )
-                }
-                Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text("Foto", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Dijawab tanpa riwayat chat sebelumnya", color = Saku.TextMuted, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.photos.forEachIndexed { index, photo ->
+                        PhotoThumb(photo, index + 1, onRemove = { onRemovePhoto(photo) })
+                    }
                 }
                 Text(
-                    "Hapus", Modifier.clickable(onClick = onRemovePhoto).padding(6.dp),
-                    color = Saku.Coral, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    "${state.photos.size}/${SendMessage.MAX_PHOTOS} foto · dijawab tanpa riwayat chat sebelumnya",
+                    Modifier.padding(top = 6.dp), color = Saku.TextMuted, fontSize = 11.sp,
                 )
             }
         }
@@ -474,7 +503,7 @@ private fun InputBar(
                         if (!state.reading && !state.running) photoMenu = true
                     }
                     DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
-                        DropdownMenuItem(text = { Text("Ambil foto") }, onClick = {
+                        DropdownMenuItem(text = { Text("Ambil foto") }, enabled = photoRoom > 0, onClick = {
                             photoMenu = false
                             val file = File(File(context.cacheDir, "photos").apply { mkdirs() }, "camera.jpg")
                             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
@@ -482,7 +511,7 @@ private fun InputBar(
                             // A phone without a camera app simply does nothing.
                             runCatching { camera.launch(uri) }
                         })
-                        DropdownMenuItem(text = { Text("Pilih dari galeri") }, onClick = {
+                        DropdownMenuItem(text = { Text("Pilih dari galeri (sisa $photoRoom)") }, enabled = photoRoom > 0, onClick = {
                             photoMenu = false
                             gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
@@ -490,7 +519,7 @@ private fun InputBar(
                 }
             }
             if (state.reading) {
-                Text("Membaca file…", color = Saku.TextMuted, fontSize = 12.sp)
+                Text("Membaca…", color = Saku.TextMuted, fontSize = 12.sp)
             }
             Spacer(Modifier.weight(1f))
             val brush: Brush =
