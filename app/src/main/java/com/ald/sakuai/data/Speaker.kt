@@ -30,7 +30,7 @@ class Speaker @Inject constructor(@ApplicationContext private val context: Conte
                 engine = null
                 return@TextToSpeech
             }
-            started.language = Locale.forLanguageTag("id-ID")
+            started.language = INDONESIAN
             started.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { speaking = true }
                 override fun onDone(utteranceId: String?) { speaking = false }
@@ -46,7 +46,21 @@ class Speaker @Inject constructor(@ApplicationContext private val context: Conte
     fun say(text: String) {
         val clean = text.take(MAX_CHARS)
         if (clean.isBlank()) return
-        engine { it.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saku") }
+        engine {
+            // Answers follow the question's language, so the voice follows the answer.
+            it.language = localeOf(clean)
+            it.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saku")
+        }
+    }
+
+    /** English or Indonesian, by which language's most common words the text uses more. */
+    private fun localeOf(text: String): Locale {
+        var indonesian = 0
+        var english = 0
+        for (word in text.lowercase().split(NON_LETTERS)) {
+            if (word in INDONESIAN_WORDS) indonesian++ else if (word in ENGLISH_WORDS) english++
+        }
+        return if (english > indonesian) Locale.US else INDONESIAN
     }
 
     fun stop() {
@@ -64,5 +78,16 @@ class Speaker @Inject constructor(@ApplicationContext private val context: Conte
     private companion object {
         /** Android refuses longer requests outright. */
         const val MAX_CHARS = 3900
+
+        val INDONESIAN: Locale = Locale.forLanguageTag("id-ID")
+        val NON_LETTERS = Regex("[^\\p{L}]+")
+        val INDONESIAN_WORDS = setOf(
+            "yang", "dan", "ini", "itu", "dengan", "untuk", "tidak", "adalah", "di", "ke", "dari",
+            "pada", "juga", "akan", "bisa", "atau", "saya", "anda", "ada", "karena", "dalam", "sebagai",
+        )
+        val ENGLISH_WORDS = setOf(
+            "the", "and", "is", "are", "of", "to", "with", "for", "not", "this", "that", "it",
+            "in", "on", "from", "you", "can", "be", "as", "or", "was", "will",
+        )
     }
 }

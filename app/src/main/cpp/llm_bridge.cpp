@@ -92,6 +92,33 @@ llama_sampler * make_sampler(float temperature) {
     return sampler;
 }
 
+// Small models drift into the language of earlier messages; this keeps each answer in the
+// language of the question it answers.
+constexpr const char * LANGUAGE_RULE = "Always reply in the same language as the user's latest message.";
+
+// Renders [messages] with LANGUAGE_RULE as a system message in front. It is added here, not
+// stored in the conversation, so dropping old messages never drops it. A template that rejects
+// system messages gets the plain conversation instead of failing the whole answer.
+common_chat_params apply_template(Session & s, const std::vector<common_chat_msg> & messages, bool think, bool reasoning) {
+    common_chat_templates_inputs inputs;
+    inputs.add_generation_prompt = true;
+    inputs.enable_thinking = think;
+    if (reasoning) inputs.reasoning_format = COMMON_REASONING_FORMAT_DEEPSEEK;
+    common_chat_msg system;
+    system.role = "system";
+    system.content = LANGUAGE_RULE;
+    inputs.messages.reserve(messages.size() + 1);
+    inputs.messages.push_back(system);
+    inputs.messages.insert(inputs.messages.end(), messages.begin(), messages.end());
+    try {
+        return common_chat_templates_apply(s.templates.get(), inputs);
+    } catch (const std::exception & e) {
+        LOGI("template rejected the system message, answering without it: %s", e.what());
+        inputs.messages = messages;
+        return common_chat_templates_apply(s.templates.get(), inputs);
+    }
+}
+
 extern "C" {
 
 JNIEXPORT void JNICALL
@@ -210,12 +237,7 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeStart(
 
         std::vector<llama_token> tokens;
         while (true) {
-            common_chat_templates_inputs inputs;
-            inputs.messages = messages;
-            inputs.add_generation_prompt = true;
-            inputs.enable_thinking = think;
-            inputs.reasoning_format = COMMON_REASONING_FORMAT_DEEPSEEK;
-            const common_chat_params params = common_chat_templates_apply(s.templates.get(), inputs);
+            const common_chat_params params = apply_template(s, messages, think, /*reasoning=*/true);
 
             // Special tokens are only recognized in template text, never in what the user typed.
             tokens.clear();
@@ -304,12 +326,7 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeDescribeImage(
         std::vector<common_chat_msg> messages(1);
         messages[0].role = "user";
         messages[0].content = content + prompt;
-
-        common_chat_templates_inputs inputs;
-        inputs.messages = messages;
-        inputs.add_generation_prompt = true;
-        inputs.enable_thinking = false;
-        const common_chat_params params = common_chat_templates_apply(s.templates.get(), inputs);
+        const common_chat_params params = apply_template(s, messages, /*think=*/false, /*reasoning=*/false);
 
         s.think_start = params.thinking_start_tag.empty() ? "<think>" : params.thinking_start_tag;
         s.think_end = params.thinking_end_tags.empty() ? "</think>" : params.thinking_end_tags.front();

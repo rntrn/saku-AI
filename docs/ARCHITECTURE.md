@@ -165,6 +165,10 @@ sequenceDiagram
 - `Speaker` membungkus `TextToSpeech` Android; dipanggil hanya saat jawaban selesai dan
   "Baca jawaban keras-keras" aktif.
 - Keduanya memakai suara/pengenal yang sudah ada di HP; tidak ada model suara yang diunduh.
+- Bahasa jawaban mengikuti bahasa pertanyaan: `apply_template` di `llm_bridge.cpp` menambahkan
+  instruksi sistem itu saat prompt dibuat (tidak disimpan di riwayat, jadi tidak ikut terbuang saat
+  riwayat dipangkas; template yang menolak pesan sistem dijalankan tanpa instruksi itu).
+  `Speaker` memilih suara Indonesia/Inggris dari kata-kata umum di jawaban.
 
 ## Membaca file
 
