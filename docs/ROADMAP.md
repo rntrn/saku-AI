@@ -16,7 +16,7 @@ Dikerjakan berurutan; tiap fase menghasilkan sesuatu yang bisa dijalankan di HP.
 | 9 | Riwayat chat: daftar, buka lagi, hapus | Selesai, **belum diuji di HP** |
 | 9+ | Font desain asli (Plus Jakarta Sans, JetBrains Mono), rendering Markdown di jawaban | Selesai, **belum diuji di HP** |
 | 10 | Jelaskan foto (kamera/galeri) dengan Gemma 4 E2B + mmproj, lewat `mtmd` | Selesai, diuji di HP (1 foto) |
-| 10+ | Sampai 5 foto sekaligus; chat bergulir sendiri ke pesan terbaru | Ditulis, **belum di-build** |
+| 10+ | Sampai 5 foto sekaligus; chat bergulir sendiri; jawaban ikut bahasa pertanyaan | Selesai, build + test lolos, **belum diuji di HP** |
 
 Di luar desain asli (diminta belakangan): baca file, suara, riwayat chat, font desain,
 rendering Markdown, jelaskan foto.
