@@ -93,8 +93,11 @@ llama_sampler * make_sampler(float temperature) {
 }
 
 // Small models drift into the language of earlier messages; this keeps each answer in the
-// language of the question it answers.
-constexpr const char * LANGUAGE_RULE = "Always reply in the same language as the user's latest message.";
+// language of the question it answers. The chat shows plain text, so LaTeX would appear raw
+// (the app also rewrites any LaTeX that slips through).
+constexpr const char * LANGUAGE_RULE =
+    "Always reply in the same language as the user's latest message. "
+    "Write math as plain text (for example 3 × 10^15 or 9.9 / 3), never LaTeX.";
 
 // Renders [messages] with LANGUAGE_RULE as a system message in front. It is added here, not
 // stored in the conversation, so dropping old messages never drops it. A template that rejects

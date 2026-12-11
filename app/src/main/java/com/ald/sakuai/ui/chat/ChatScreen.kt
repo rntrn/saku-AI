@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ald.sakuai.R
 import com.ald.sakuai.domain.Segment
+import com.ald.sakuai.domain.plainMath
 import com.ald.sakuai.domain.segments
 import com.ald.sakuai.ui.components.IconSquare
 import com.ald.sakuai.ui.components.PrimaryButton
@@ -226,7 +227,7 @@ private fun AnswerBubble(text: String, reasoning: String, status: String? = null
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     segments(text).forEach {
                         when (it) {
-                            is Segment.Text -> MarkdownBlock(it.text)
+                            is Segment.Text -> MarkdownBlock(plainMath(it.text))
                             is Segment.Code -> CodeBlock(it.language, it.code)
                         }
                     }

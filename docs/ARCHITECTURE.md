@@ -173,6 +173,9 @@ sequenceDiagram
   instruksi sistem itu saat prompt dibuat (tidak disimpan di riwayat, jadi tidak ikut terbuang saat
   riwayat dipangkas; template yang menolak pesan sistem dijalankan tanpa instruksi itu).
   `Speaker` memilih suara Indonesia/Inggris dari kata-kata umum di jawaban.
+- Instruksi sistem yang sama meminta rumus ditulis sebagai teks biasa. LaTeX yang tetap muncul
+  (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) diubah `plainMath` (`domain/PlainMath.kt`) sebelum tampil
+  dan dibaca: `\times` → ×, `10^{15}` → 10¹⁵, `\frac{a}{b}` → a/b. `$5 dan $10` tetap uang.
 
 ## Membaca file
 

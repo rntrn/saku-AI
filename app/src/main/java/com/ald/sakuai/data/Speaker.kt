@@ -3,6 +3,7 @@ package com.ald.sakuai.data
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.ald.sakuai.domain.plainMath
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import javax.inject.Inject
@@ -44,7 +45,7 @@ class Speaker @Inject constructor(@ApplicationContext private val context: Conte
     }
 
     fun say(text: String) {
-        val clean = text.take(MAX_CHARS)
+        val clean = plainMath(text).take(MAX_CHARS)
         if (clean.isBlank()) return
         engine {
             // Answers follow the question's language, so the voice follows the answer.
