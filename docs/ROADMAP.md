@@ -1,4 +1,4 @@
-﻿# Peta jalan
+# Peta jalan
 
 Dikerjakan berurutan; tiap fase menghasilkan sesuatu yang bisa dijalankan di HP.
 
@@ -27,7 +27,7 @@ rendering Markdown, jelaskan foto.
 | Risiko | Penanganan |
 |---|---|
 | HP panas, kecepatan turun | Pantau `PowerManager.getThermalHeadroom()`, kurangi thread |
-| Android menutup aplikasi karena RAM | Model + konteks â‰¤ 6 GB, foreground service saat menulis |
+| Android menutup aplikasi karena RAM | Model + konteks ≤ 6 GB, foreground service saat menulis |
 | Arsitektur model belum didukung llama.cpp | Kunci versi yang sudah diuji, siapkan model cadangan |
 | Membaca prompt panjang lambat | Konteks default 4K, tampilkan progres |
 | File model besar | Unduh hanya lewat Wi-Fi, tampilkan ukuran dulu |
