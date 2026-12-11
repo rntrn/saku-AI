@@ -54,7 +54,11 @@
     "file": "gemma-4-E2B-it-Q4_K_M.gguf",
     "bytes": 3106738272,
     "url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
-    "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+    "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+    "mmprojFile": "gemma-4-E2B-it-mmproj-F16.gguf",
+    "mmprojBytes": 985654080,
+    "mmprojUrl": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/mmproj-F16.gguf",
+    "mmprojSha256": "140be8d7849741f88c50757d529b84373ee8e27052cc2236855b537f4a8215fa"
   },
   {
     "id": "qwen3.5-2b-q4",

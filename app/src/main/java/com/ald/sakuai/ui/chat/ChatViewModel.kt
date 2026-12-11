@@ -4,8 +4,10 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ald.sakuai.data.model.CatalogRepository
 import com.ald.sakuai.data.model.LocalModels
 import com.ald.sakuai.data.DocumentReader
+import com.ald.sakuai.data.PhotoReader
 import com.ald.sakuai.data.Heard
 import com.ald.sakuai.data.Speaker
 import com.ald.sakuai.data.SpeechInput
@@ -26,6 +28,7 @@ import com.ald.sakuai.engine.GenerationOptions
 import com.ald.sakuai.engine.LlmEngine
 import com.ald.sakuai.engine.ModelConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -39,6 +42,9 @@ import kotlinx.coroutines.launch
 /** The answer being written. */
 data class Streaming(val reasoning: String = "", val answer: String = "", val status: String)
 
+/** A photo waiting to be sent, already shrunk to JPEG. Not a data class: compared by identity. */
+class Photo(val jpeg: ByteArray)
+
 /** Null means not measured yet. */
 data class LiveStats(
     val readTokensPerSecond: Double? = null,
@@ -51,6 +57,10 @@ data class ChatState(
     val messages: List<ChatMessage> = emptyList(),
     /** A file waiting to be sent with the next message. */
     val document: Document? = null,
+    /** A photo waiting to be sent; only one of [document] and [photo] is set. */
+    val photo: Photo? = null,
+    /** The active model can describe photos (its vision part is on the phone). */
+    val photoSupported: Boolean = false,
     val reading: Boolean = false,
     /** Words heard so far, shown live while the mic is on; null when it is off. */
     val listening: String? = null,
@@ -80,6 +90,8 @@ class ChatViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val overrides: DeviceOverrides,
     private val documents: DocumentReader,
+    private val photos: PhotoReader,
+    private val catalog: CatalogRepository,
     private val speech: SpeechInput,
     private val speaker: Speaker,
 ) : ViewModel() {
@@ -119,7 +131,7 @@ class ChatViewModel @Inject constructor(
         if (id > maxChatId) maxChatId = id
         viewModelScope.launch {
             val messages = store.messages(chatId)
-            _state.update { it.copy(messages = messages, draft = "", document = null, error = null) }
+            _state.update { it.copy(messages = messages, draft = "", document = null, photo = null, error = null) }
         }
     }
 
@@ -130,7 +142,7 @@ class ChatViewModel @Inject constructor(
             if (id == chatId && !_state.value.running) {
                 maxChatId++
                 chatId = maxChatId
-                _state.update { it.copy(messages = emptyList(), draft = "", document = null, error = null) }
+                _state.update { it.copy(messages = emptyList(), draft = "", document = null, photo = null, error = null) }
             }
         }
     }
@@ -138,9 +150,11 @@ class ChatViewModel @Inject constructor(
     /** Call when the screen appears: the model may have been changed elsewhere. */
     fun refresh() {
         val chosen = settings.settings.value
+        val active = models.active()
         _state.update {
             it.copy(
-                modelName = models.active()?.nameWithoutExtension,
+                modelName = active?.nameWithoutExtension,
+                photoSupported = active?.let(::mmprojFor) != null,
                 stats = withDevice(it.stats),
                 readAloud = chosen.readAloud,
                 speechOfflineOnly = !chosen.onlineSpeech,
@@ -187,7 +201,7 @@ class ChatViewModel @Inject constructor(
             try {
                 val budget = documentBudget(settings.settings.value.contextSize, ANSWER_TOKENS)
                 val document = documents.read(uri, budget)
-                _state.update { it.copy(document = document) }
+                _state.update { it.copy(document = document, photo = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -200,13 +214,39 @@ class ChatViewModel @Inject constructor(
 
     fun removeDocument() = _state.update { it.copy(document = null) }
 
+    fun attachPhoto(uri: Uri) {
+        if (_state.value.reading || _state.value.running) return
+        _state.update { it.copy(reading = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val photo = Photo(photos.read(uri))
+                _state.update { it.copy(photo = photo, document = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = e.message ?: "Foto tidak bisa dibuka.") }
+            } finally {
+                _state.update { it.copy(reading = false) }
+            }
+        }
+    }
+
+    fun removePhoto() = _state.update { it.copy(photo = null) }
+
+    /** The active model's vision part, if the catalog knows one and it is complete on the phone. */
+    private fun mmprojFor(model: File): File? {
+        val info = catalog.models.firstOrNull { it.bytes == model.length() } ?: return null
+        val name = info.mmprojFile ?: return null
+        return models.findCompanion(name, info.mmprojBytes)
+    }
+
     fun toggleThink() = _state.update { it.copy(think = !it.think) }
 
     fun newChat() {
         if (_state.value.running || _state.value.messages.isEmpty()) return
         maxChatId++
         chatId = maxChatId
-        _state.update { it.copy(messages = emptyList(), draft = "", document = null, error = null) }
+        _state.update { it.copy(messages = emptyList(), draft = "", document = null, photo = null, error = null) }
     }
 
     fun onRunButton() {
@@ -216,20 +256,31 @@ class ChatViewModel @Inject constructor(
         }
         val text = _state.value.draft.trim()
         val document = _state.value.document
+        val photo = _state.value.photo
         val file = models.active()
-        if ((text.isEmpty() && document == null) || file == null) return
+        if ((text.isEmpty() && document == null && photo == null) || file == null) return
         val think = _state.value.think
         _state.update {
-            it.copy(draft = "", document = null, error = null, streaming = Streaming(status = "Memuat model…"))
+            it.copy(draft = "", document = null, photo = null, error = null, streaming = Streaming(status = "Memuat model…"))
         }
 
         job = viewModelScope.launch {
             try {
                 history.join()
                 val chosen = settings.settings.value
-                val config = ModelConfig(file.absolutePath, chosen.threads ?: CpuThreads.detect(), chosen.contextSize)
+                val config = ModelConfig(
+                    file.absolutePath,
+                    chosen.threads ?: CpuThreads.detect(),
+                    chosen.contextSize,
+                    mmprojPath = mmprojFor(file)?.absolutePath,
+                )
                 if (engine.loaded != config) engine.load(config)
-                _state.update { it.copy(streaming = Streaming(status = "Membaca pertanyaan…")) }
+                // Checked before anything is stored, so the question and photo can be given back.
+                check(photo == null || engine.visionReady) {
+                    "Model ini belum bisa membaca foto. Unduh bagian fotonya di layar Model."
+                }
+                val reading = if (photo != null) "Membaca foto…" else "Membaca pertanyaan…"
+                _state.update { it.copy(streaming = Streaming(status = reading)) }
                 generating = true
                 var firstToken = 0L
                 var lastSample = 0L
@@ -243,7 +294,7 @@ class ChatViewModel @Inject constructor(
                     temperature = chosen.temperature,
                     heat = { heatOf(device.batteryCelsius(), chosen.heatLimit, device.thermalStatus()) },
                 )
-                sendMessage(chatId, text, options, document).collect { update ->
+                sendMessage(chatId, text, options, document, photo?.jpeg).collect { update ->
                     when (update) {
                         is AnswerUpdate.Sent -> _state.update { it.copy(messages = it.messages + update.message) }
                         is AnswerUpdate.Reading -> _state.update {
@@ -304,7 +355,7 @@ class ChatViewModel @Inject constructor(
                     }
                 }
             } catch (e: CancellationException) {
-                if (!generating) _state.update { it.copy(draft = text, document = document) }
+                if (!generating) _state.update { it.copy(draft = text, document = document, photo = photo) }
                 throw e
             } catch (e: Exception) {
                 val messages = store.messages(chatId)
@@ -315,6 +366,7 @@ class ChatViewModel @Inject constructor(
                         messages = messages,
                         draft = if (unsent) text else it.draft,
                         document = if (unsent) document else it.document,
+                        photo = if (unsent) photo else it.photo,
                         error = e.message ?: "Terjadi kesalahan.",
                     )
                 }

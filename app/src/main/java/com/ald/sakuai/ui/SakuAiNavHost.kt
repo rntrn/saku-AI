@@ -106,6 +106,8 @@ fun SakuAiNavHost() {
                 onThink = chat::toggleThink,
                 onAttach = chat::attach,
                 onRemoveDocument = chat::removeDocument,
+                onAttachPhoto = chat::attachPhoto,
+                onRemovePhoto = chat::removePhoto,
                 onMic = chat::toggleListening,
                 onStopSpeaking = chat::stopSpeaking,
                 onHistory = {
@@ -135,6 +137,7 @@ fun SakuAiNavHost() {
                 onDelete = models::delete,
                 onDeleteCopies = models::deleteCopies,
                 onDownload = models::download,
+                onDownloadPhoto = models::downloadPhotoPart,
                 onCancel = models::cancelDownload,
                 onImport = models::import,
                 onChat = { openChat() },

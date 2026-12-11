@@ -20,7 +20,15 @@ data class ModelInfo(
     val bytes: Long? = null,
     val url: String? = null,
     val sha256: String? = null,
-)
+    /** Vision encoder for models with "image" in [abilities]; null when the model is text-only. */
+    val mmprojFile: String? = null,
+    val mmprojBytes: Long? = null,
+    val mmprojUrl: String? = null,
+    val mmprojSha256: String? = null,
+) {
+    /** This model's own fields replaced by its vision encoder's, to download/verify it the same way. */
+    fun asMmproj(): ModelInfo = copy(file = mmprojFile, bytes = mmprojBytes, url = mmprojUrl, sha256 = mmprojSha256)
+}
 
 enum class ChipClass { MID, FLAGSHIP }
 

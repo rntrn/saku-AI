@@ -43,6 +43,7 @@ fun ModelManagerScreen(
     onDelete: (InstalledModel) -> Unit,
     onDeleteCopies: (InstalledModel) -> Unit,
     onDownload: (ModelInfo, Boolean) -> Unit,
+    onDownloadPhoto: (ModelInfo) -> Unit,
     onCancel: () -> Unit,
     onImport: (android.net.Uri) -> Unit,
     onChat: () -> Unit,
@@ -72,6 +73,7 @@ fun ModelManagerScreen(
                     onUse = { onUse(model) },
                     onDelete = { toDelete = model },
                     onDeleteCopies = { onDeleteCopies(model) },
+                    onDownloadPhoto = onDownloadPhoto,
                 )
             }
             if (!state.canReadDownloads) ScanDownloadsCard()
@@ -127,8 +129,10 @@ private fun InstalledCard(
     onUse: () -> Unit,
     onDelete: () -> Unit,
     onDeleteCopies: () -> Unit,
+    onDownloadPhoto: (ModelInfo) -> Unit,
 ) {
     val active = model.file.absolutePath == state.activePath
+    val photoPart = state.catalog.firstOrNull { it.bytes == model.bytes && it.id in state.photoMissing }
     SakuCard(if (active) Saku.Green else Saku.Line) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -143,6 +147,11 @@ private fun InstalledCard(
                 "Ada salinan ganda yang memakan ${gbOf(model.wastedBytes)}.",
                 Modifier.padding(top = 8.dp), color = Saku.Amber, fontSize = 12.sp,
             )
+        }
+        if (photoPart != null) {
+            TextButton(onClick = { onDownloadPhoto(photoPart) }, enabled = state.download == null) {
+                Text("Unduh bagian foto (${gbOf(photoPart.mmprojBytes ?: 0L)})", color = Saku.Cyan)
+            }
         }
         Row {
             if (!active) TextButton(onClick = onUse) { Text("Pakai", color = Saku.Lavender) }

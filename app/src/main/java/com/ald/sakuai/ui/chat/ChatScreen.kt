@@ -1,10 +1,20 @@
 package com.ald.sakuai.ui.chat
 
 import android.content.ClipData
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.core.content.FileProvider
+import com.ald.sakuai.domain.usecase.SendMessage
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,6 +91,8 @@ fun ChatScreen(
     onThink: () -> Unit,
     onAttach: (Uri) -> Unit,
     onRemoveDocument: () -> Unit,
+    onAttachPhoto: (Uri) -> Unit,
+    onRemovePhoto: () -> Unit,
     onMic: () -> Unit,
     onStopSpeaking: () -> Unit,
     onHistory: () -> Unit,
@@ -134,7 +146,7 @@ fun ChatScreen(
             )
             PrimaryButton("Pilih file model", onClick = onPickModel)
         } else {
-            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onMic, onRun)
+            InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onAttachPhoto, onRemovePhoto, onMic, onRun)
         }
     }
 }
@@ -177,8 +189,9 @@ private fun UserBubble(text: String, attachmentName: String = "") {
                 Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                val isPhoto = attachmentName == SendMessage.PHOTO_LABEL
                 Icon(
-                    painterResource(R.drawable.ic_file), contentDescription = "Lampiran",
+                    painterResource(if (isPhoto) R.drawable.ic_photo else R.drawable.ic_file), contentDescription = "Lampiran",
                     tint = Saku.TextFaint, modifier = Modifier.size(14.dp),
                 )
                 Text(attachmentName, color = Saku.TextFaint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -346,6 +359,8 @@ private fun InputBar(
     onThink: () -> Unit,
     onAttach: (Uri) -> Unit,
     onRemoveDocument: () -> Unit,
+    onAttachPhoto: (Uri) -> Unit,
+    onRemovePhoto: () -> Unit,
     onMic: () -> Unit,
     onRun: () -> Unit,
 ) {
@@ -354,6 +369,12 @@ private fun InputBar(
     }
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onAttach) }
+    var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        if (saved) cameraUri?.let(onAttachPhoto)
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(onAttachPhoto) }
+    var photoMenu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(22.dp)
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape).padding(10.dp)) {
         if (state.listening != null) {
@@ -385,6 +406,29 @@ private fun InputBar(
                 }
                 Text(
                     "Hapus", Modifier.clickable(onClick = onRemoveDocument).padding(6.dp),
+                    color = Saku.Coral, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        state.photo?.let { photo ->
+            val preview = remember(photo) { BitmapFactory.decodeByteArray(photo.jpeg, 0, photo.jpeg.size)?.asImageBitmap() }
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Saku.Tile).padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (preview != null) {
+                    Image(
+                        preview, contentDescription = "Foto terlampir",
+                        Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop,
+                    )
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text("Foto", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Dijawab tanpa riwayat chat sebelumnya", color = Saku.TextMuted, fontSize = 11.sp)
+                }
+                Text(
+                    "Hapus", Modifier.clickable(onClick = onRemovePhoto).padding(6.dp),
                     color = Saku.Coral, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 )
             }
@@ -423,6 +467,27 @@ private fun InputBar(
             }
             IconSquare(R.drawable.ic_file, "Lampirkan file", background = Saku.Tile) {
                 if (!state.reading && !state.running) picker.launch(arrayOf("*/*"))
+            }
+            if (state.photoSupported) {
+                Box {
+                    IconSquare(R.drawable.ic_photo, "Lampirkan foto", background = Saku.Tile) {
+                        if (!state.reading && !state.running) photoMenu = true
+                    }
+                    DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
+                        DropdownMenuItem(text = { Text("Ambil foto") }, onClick = {
+                            photoMenu = false
+                            val file = File(File(context.cacheDir, "photos").apply { mkdirs() }, "camera.jpg")
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                            cameraUri = uri
+                            // A phone without a camera app simply does nothing.
+                            runCatching { camera.launch(uri) }
+                        })
+                        DropdownMenuItem(text = { Text("Pilih dari galeri") }, onClick = {
+                            photoMenu = false
+                            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        })
+                    }
+                }
             }
             if (state.reading) {
                 Text("Membaca file…", color = Saku.TextMuted, fontSize = 12.sp)

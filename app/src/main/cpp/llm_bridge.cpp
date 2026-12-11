@@ -12,6 +12,8 @@
 #include "chat.h"
 #include "common.h"
 #include "llama.h"
+#include "mtmd.h"
+#include "mtmd-helper.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SakuAI", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SakuAI", __VA_ARGS__)
@@ -34,6 +36,9 @@ struct Session {
     llama_batch_ext * batch = nullptr;
     llama_sampler * sampler = nullptr;
     common_chat_templates_ptr templates;
+    mtmd::context_ptr mtmd; // the "describe this photo" vision encoder, null until nativeLoadVision succeeds
+
+    int threads = 0; // kept to size mtmd's own context the same way as the text model
 
     std::string think_start;
     std::string think_end;
@@ -47,6 +52,8 @@ struct Session {
     double generate_ms = 0;
 
     ~Session() {
+        // Freed first and explicitly: mtmd must not outlive the text model/context it was built from.
+        mtmd.reset();
         if (sampler) llama_sampler_free(sampler);
         if (batch) llama_batch_ext_free(batch);
         templates.reset();
@@ -129,6 +136,7 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeLoad(
 
         s->batch = llama_batch_ext_init(s->ctx);
         s->templates = common_chat_templates_init(s->model, "");
+        s->threads = threads;
 
     } catch (const std::exception & e) {
         LOGE("load failed: %s", e.what());
@@ -142,6 +150,25 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeLoad(
 JNIEXPORT void JNICALL
 Java_com_ald_sakuai_engine_LlamaNative_nativeFree(JNIEnv *, jobject, jlong handle) {
     delete reinterpret_cast<Session *>(handle);
+}
+
+// Loads the vision encoder ("mmproj") for the "describe this photo" feature. The model
+// itself must already be loaded via nativeLoad. Returns false if the file is missing or
+// does not match this model (the feature is simply unavailable; nothing else is affected).
+JNIEXPORT jboolean JNICALL
+Java_com_ald_sakuai_engine_LlamaNative_nativeLoadVision(
+        JNIEnv * env, jobject, jlong handle, jstring mmproj_path) {
+    Session & s = *reinterpret_cast<Session *>(handle);
+    const char * chars = env->GetStringUTFChars(mmproj_path, nullptr);
+    const std::string path = chars;
+    env->ReleaseStringUTFChars(mmproj_path, chars);
+
+    mtmd_context_params params = mtmd_context_params_default();
+    params.use_gpu = false;
+    params.n_threads = s.threads;
+    s.mtmd.reset(mtmd_init_from_file(path.c_str(), s.model, params));
+    if (!s.mtmd) LOGE("vision model load failed: %s", path.c_str());
+    return s.mtmd != nullptr;
 }
 
 JNIEXPORT void JNICALL
@@ -234,6 +261,107 @@ Java_com_ald_sakuai_engine_LlamaNative_nativeStart(
         s.prompt_ms = ms_since(start);
     } catch (const std::exception & e) {
         LOGE("prompt failed: %s", e.what());
+        return -1;
+    }
+    return 0;
+}
+
+// Starts a one-shot "describe this photo" answer: one image, one question, no history.
+// After this call succeeds, nativeNext() streams the answer exactly like a text prompt does.
+// Returns 0, or a negative error code (vision not loaded, bad image, or tokenize/decode failure).
+JNIEXPORT jint JNICALL
+Java_com_ald_sakuai_engine_LlamaNative_nativeDescribeImage(
+        JNIEnv * env, jobject, jlong handle, jbyteArray image_bytes, jbyteArray prompt_bytes,
+        jint max_tokens, jfloat temperature) {
+    Session & s = *reinterpret_cast<Session *>(handle);
+    if (!s.mtmd) return -4;
+
+    std::string prompt(env->GetArrayLength(prompt_bytes), '\0');
+    env->GetByteArrayRegion(prompt_bytes, 0, static_cast<jsize>(prompt.size()), reinterpret_cast<jbyte *>(prompt.data()));
+
+    std::vector<uint8_t> image(env->GetArrayLength(image_bytes));
+    env->GetByteArrayRegion(image_bytes, 0, static_cast<jsize>(image.size()), reinterpret_cast<jbyte *>(image.data()));
+
+    try {
+        const mtmd_helper_bitmap_wrapper wrapper = mtmd_helper_bitmap_init_from_buf(
+                s.mtmd.get(), image.data(), image.size(), /*placeholder=*/false, mtmd_helper_init_opt_default());
+        if (!wrapper.bitmap) return -5; // not a readable image
+        const mtmd::bitmap bitmap(wrapper.bitmap);
+
+        const std::string marker = mtmd_default_marker();
+        std::vector<common_chat_msg> messages(1);
+        messages[0].role = "user";
+        messages[0].content = marker + "\n" + prompt;
+
+        common_chat_templates_inputs inputs;
+        inputs.messages = messages;
+        inputs.add_generation_prompt = true;
+        inputs.enable_thinking = false;
+        const common_chat_params params = common_chat_templates_apply(s.templates.get(), inputs);
+
+        s.think_start = params.thinking_start_tag.empty() ? "<think>" : params.thinking_start_tag;
+        s.think_end = params.thinking_end_tags.empty() ? "</think>" : params.thinking_end_tags.front();
+        s.think_open = false; // a one-shot photo prompt never starts mid-thinking-block
+
+        // mtmd_tokenize_from_parts() needs every text slice to stay alive until the call below,
+        // so their storage ([owned]) is reserved up front: at most two slices per template part
+        // (the text before and after the media marker), never reallocated while texts/input_parts
+        // still hold pointers into it.
+        std::vector<std::string> owned;
+        owned.reserve(params.prompt.parts.size() * 2 + 1);
+        std::vector<mtmd_input_text> texts;
+        texts.reserve(owned.capacity());
+        std::vector<mtmd_input_part> input_parts;
+        input_parts.reserve(owned.capacity());
+
+        auto add_text = [&](std::string text, bool parse_special) {
+            owned.push_back(std::move(text));
+            texts.push_back({owned.back().c_str(), owned.back().size(), false, parse_special});
+            input_parts.push_back({&texts.back(), nullptr});
+        };
+
+        for (const auto & part : params.prompt.parts) {
+            const size_t pos = part.text.find(marker);
+            if (pos == std::string::npos) {
+                add_text(part.text, !part.is_input);
+                continue;
+            }
+            if (pos > 0) add_text(part.text.substr(0, pos), !part.is_input);
+            input_parts.push_back({nullptr, bitmap.ptr.get()});
+            if (pos + marker.size() < part.text.size()) {
+                add_text(part.text.substr(pos + marker.size()), !part.is_input);
+            }
+        }
+
+        std::vector<const mtmd_input_part *> part_ptrs;
+        part_ptrs.reserve(input_parts.size());
+        for (const auto & part : input_parts) part_ptrs.push_back(&part);
+
+        const mtmd::input_chunks chunks(mtmd_input_chunks_init());
+        const int32_t tokenize_result = mtmd_tokenize_from_parts(
+                s.mtmd.get(), chunks.ptr.get(), part_ptrs.data(), part_ptrs.size(), /*add_special=*/true);
+        if (tokenize_result != 0) return -6;
+
+        llama_memory_clear(llama_get_memory(s.ctx), true);
+        if (s.sampler) llama_sampler_free(s.sampler);
+        s.sampler = make_sampler(temperature);
+        s.position = 0;
+        s.generated = 0;
+        s.max_tokens = max_tokens;
+        s.prompt_tokens = static_cast<int>(mtmd_helper_get_n_tokens(chunks.ptr.get()));
+        s.prompt_ms = 0;
+        s.generate_ms = 0;
+
+        const auto start = Clock::now();
+        llama_pos new_n_past = 0;
+        const int32_t eval_result = mtmd_helper_eval_chunks(
+                s.mtmd.get(), s.ctx, chunks.ptr.get(), s.position, /*seq_id=*/0, BATCH_SIZE,
+                /*logits_last=*/true, &new_n_past);
+        if (eval_result != 0) return -7;
+        s.position = new_n_past;
+        s.prompt_ms = ms_since(start);
+    } catch (const std::exception & e) {
+        LOGE("describe image failed: %s", e.what());
         return -1;
     }
     return 0;

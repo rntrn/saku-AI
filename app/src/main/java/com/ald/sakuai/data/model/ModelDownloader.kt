@@ -39,7 +39,10 @@ class ModelDownloader @Inject constructor(
     /** Path of the model to delete once the download succeeds, or null. */
     val replaces: String? get() = preferences.getString("replaces", null)
 
-    fun start(model: ModelInfo, replaces: File?) {
+    /** "main" for the model file itself, "mmproj" for its vision encoder (downloaded right after). */
+    val stage: String get() = preferences.getString("stage", "main") ?: "main"
+
+    fun start(model: ModelInfo, replaces: File?, stage: String = "main") {
         check(modelId == null) { "Tunggu unduhan sebelumnya selesai." }
         val url = requireNotNull(model.url)
         val name = requireNotNull(model.file)
@@ -63,6 +66,7 @@ class ModelDownloader @Inject constructor(
             .putLong("id", manager.enqueue(request))
             .putString("model", model.id)
             .putString("replaces", replaces?.absolutePath)
+            .putString("stage", stage)
             .apply()
     }
 

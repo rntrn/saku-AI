@@ -9,6 +9,8 @@ internal object LlamaNative {
     external fun nativeInit(libraryDir: String)
     external fun nativeLoad(path: String, threads: Int, contextSize: Int): Long
     external fun nativeFree(handle: Long)
+    /** Loads the vision encoder for "describe this photo"; false if the file is missing/invalid. */
+    external fun nativeLoadVision(handle: Long, mmprojPath: String): Boolean
     external fun nativeResetStop()
     external fun nativeStop()
     external fun nativeStart(
@@ -16,6 +18,14 @@ internal object LlamaNative {
         fromUser: BooleanArray,
         contents: Array<ByteArray>,
         think: Boolean,
+        maxTokens: Int,
+        temperature: Float,
+    ): Int
+    /** One-shot "describe this photo": one image, one question, no history. 0, or a negative error code. */
+    external fun nativeDescribeImage(
+        handle: Long,
+        imageBytes: ByteArray,
+        promptUtf8: ByteArray,
         maxTokens: Int,
         temperature: Float,
     ): Int

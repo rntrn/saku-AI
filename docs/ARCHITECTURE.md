@@ -133,6 +133,25 @@ sequenceDiagram
 - `parseInline` menangani gaya di dalam baris (`**bold**`, `` `kode` ``) lewat `buildAnnotatedString`,
   dipakai di semua jenis baris (judul, bullet, paragraf) supaya konsisten.
 
+## Jelaskan foto
+
+- Model dengan `"image"` di `abilities` dan field `mmproj*` di `models.json` punya "bagian foto"
+  (vision encoder). Nama lokalnya diberi awalan nama model (`gemma-4-E2B-it-mmproj-F16.gguf`)
+  supaya tidak bertabrakan dengan `mmproj-F16.gguf` milik model lain di folder yang sama.
+- `ModelDownloader` menyimpan `stage` (`main`/`mmproj`): setelah model utama selesai dan lolos
+  checksum, `ModelsViewModel` langsung mengunduh bagian fotonya dengan mekanisme yang sama.
+  Model yang sudah ada sebelum fitur ini mendapat tombol "Unduh bagian foto" di layar Model.
+- `PhotoReader` mengubah foto apa pun (JPEG/HEIC/WebP) menjadi JPEG sisi maks 1024 px, karena
+  llama.cpp hanya membaca JPEG/PNG dan foto penuh hanya membuang RAM.
+- Native: `LLAMA_BUILD_MTMD` membangun library `mtmd` dari submodule tanpa mengeditnya.
+  `nativeLoadVision` memuat mmproj setelah model; `nativeDescribeImage` membuat prompt satu giliran
+  (penanda media + pertanyaan), memecahnya dengan `mtmd_tokenize_from_parts` (teks dari template
+  tetap boleh berisi token khusus, teks pengguna tidak), lalu `mtmd_helper_eval_chunks`. Setelah itu
+  `nativeNext` menulis jawaban persis seperti chat teks.
+- Batasan sengaja: jawaban foto **tidak** memakai riwayat chat, dan foto tidak disimpan. Pertanyaan
+  lanjutan berikutnya hanya melihat teks tanya-jawab sebelumnya, bukan fotonya.
+- Gagal memuat mmproj hanya mematikan fitur foto; chat teks tetap jalan.
+
 ## Bicara dan dengar
 
 - `SpeechInput` memakai `SpeechRecognizer.createOnDeviceSpeechRecognizer` bila tersedia

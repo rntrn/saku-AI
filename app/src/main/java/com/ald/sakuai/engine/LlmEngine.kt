@@ -34,7 +34,13 @@ sealed interface GenerationEvent {
 }
 
 /** What it takes to have a model in memory; changing any of it means loading again. */
-data class ModelConfig(val path: String, val threads: Int, val contextSize: Int = 4096)
+data class ModelConfig(
+    val path: String,
+    val threads: Int,
+    val contextSize: Int = 4096,
+    /** The model's vision encoder, if one is installed next to it; null disables "describe this photo". */
+    val mmprojPath: String? = null,
+)
 
 data class GenerationOptions(
     val think: Boolean = false,
@@ -49,6 +55,9 @@ interface LlmEngine {
     /** The model in memory, or null. */
     val loaded: ModelConfig?
 
+    /** True once a photo can be described with the model in memory (its vision encoder loaded alongside it). */
+    val visionReady: Boolean
+
     /** Replaces any model already loaded. Throws if the file cannot be loaded. */
     suspend fun load(config: ModelConfig)
 
@@ -57,6 +66,13 @@ interface LlmEngine {
      * The flow ends with [GenerationEvent.Done], also after [stop].
      */
     fun generate(turns: List<ChatTurn>, options: GenerationOptions = GenerationOptions()): Flow<GenerationEvent>
+
+    /**
+     * Describes [imageBytes] for [prompt]: one photo, one question, no conversation history
+     * (the model cannot look at an earlier photo again once a new message starts).
+     * The flow ends with [GenerationEvent.Done], also after [stop].
+     */
+    fun describeImage(imageBytes: ByteArray, prompt: String, options: GenerationOptions = GenerationOptions()): Flow<GenerationEvent>
 
     /** Safe to call from any thread. */
     fun stop()

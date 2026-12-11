@@ -31,6 +31,8 @@ data class ModelsState(
     val download: Download? = null,
     /** Progress or problem from the last action. */
     val message: String? = null,
+    /** Catalog ids of models that can read photos but whose vision part is not on the phone yet. */
+    val photoMissing: Set<String> = emptySet(),
 ) {
     val active: InstalledModel? get() = installed.firstOrNull { it.file.absolutePath == activePath }
 
@@ -67,6 +69,7 @@ class ModelsViewModel @Inject constructor(
                 installed = models.scan(),
                 activePath = models.active()?.absolutePath,
                 canReadDownloads = models.canReadDownloads(),
+                photoMissing = it.catalog.filter(::needsMmproj).map(ModelInfo::id).toSet(),
             )
         }
         watch()
@@ -95,6 +98,16 @@ class ModelsViewModel @Inject constructor(
         } else {
             downloader.start(model, _state.value.active?.file.takeIf { replaceActive })
         }
+    }
+
+    /** For a model already on the phone (e.g. from before photos were supported): fetch only its vision part. */
+    fun downloadPhotoPart(model: ModelInfo) = attempt {
+        if (needsMmproj(model)) downloader.start(model.asMmproj(), replaces = null, stage = "mmproj")
+    }
+
+    private fun needsMmproj(model: ModelInfo): Boolean {
+        val name = model.mmprojFile ?: return false
+        return model.mmprojUrl != null && models.findCompanion(name, model.mmprojBytes) == null
     }
 
     fun cancelDownload() {
@@ -142,10 +155,12 @@ class ModelsViewModel @Inject constructor(
 
     private fun watch() {
         if (watching?.isActive == true) return
-        val model = _state.value.catalog.firstOrNull { it.id == downloader.modelId } ?: return
-        val total = model.bytes ?: 1L
-        fun show(bytes: Long, status: String) = _state.update {
-            it.copy(download = Download(model, (bytes * 100 / total).toInt().coerceIn(0, 100), status))
+        val baseModel = _state.value.catalog.firstOrNull { it.id == downloader.modelId } ?: return
+        fun currentModel() = if (downloader.stage == "mmproj") baseModel.asMmproj() else baseModel
+        fun show(bytes: Long, status: String) {
+            val model = currentModel()
+            val total = model.bytes ?: 1L
+            _state.update { it.copy(download = Download(model, (bytes * 100 / total).toInt().coerceIn(0, 100), status)) }
         }
 
         watching = viewModelScope.launch {
@@ -159,6 +174,9 @@ class ModelsViewModel @Inject constructor(
                         )
                         is DownloadStatus.Failed -> error(status.message)
                         DownloadStatus.Downloaded -> {
+                            val stage = downloader.stage
+                            val model = currentModel()
+                            val total = model.bytes ?: 1L
                             val replaced = downloader.replaces
                             var lastPercent = -1L
                             val file = downloader.finish(model) { done ->
@@ -168,10 +186,16 @@ class ModelsViewModel @Inject constructor(
                                     show(done, "Memeriksa file")
                                 }
                             }
-                            models.setActive(file)
-                            models.scan().firstOrNull { it.file.absolutePath == replaced }?.let {
-                                release(it.file)
-                                models.delete(it)
+                            if (stage == "main") {
+                                models.setActive(file)
+                                models.scan().firstOrNull { it.file.absolutePath == replaced }?.let {
+                                    release(it.file)
+                                    models.delete(it)
+                                }
+                                if (needsMmproj(baseModel)) {
+                                    downloader.start(baseModel.asMmproj(), replaces = null, stage = "mmproj")
+                                    continue
+                                }
                             }
                             break
                         }

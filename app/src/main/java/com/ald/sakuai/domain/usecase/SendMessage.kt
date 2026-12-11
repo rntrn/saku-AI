@@ -32,18 +32,23 @@ class SendMessage @Inject constructor(
     private val store: ChatStore,
     private val engine: LlmEngine,
 ) {
+    /**
+     * With [photo] the model answers about that one image only, without the earlier history;
+     * the photo itself is not stored, so later questions no longer see it.
+     */
     operator fun invoke(
         chatId: Long,
         text: String,
         options: GenerationOptions,
         document: Document? = null,
+        photo: ByteArray? = null,
     ): Flow<AnswerUpdate> = flow {
         val question = ChatMessage(
             chatId = chatId,
             fromUser = true,
             text = text,
             attachment = document?.text.orEmpty(),
-            attachmentName = document?.name.orEmpty(),
+            attachmentName = if (photo != null) PHOTO_LABEL else document?.name.orEmpty(),
         )
         emit(AnswerUpdate.Sent(store.save(question)))
 
@@ -61,7 +66,12 @@ class SendMessage @Inject constructor(
         }
 
         try {
-            engine.generate(turns(store.messages(chatId)), options).collect { event ->
+            val events = if (photo != null) {
+                engine.describeImage(photo, text.ifBlank { DEFAULT_PHOTO_PROMPT }, options)
+            } else {
+                engine.generate(turns(store.messages(chatId)), options)
+            }
+            events.collect { event ->
                 when (event) {
                     is GenerationEvent.PromptRead -> {
                         splitter = ThinkSplitter(event.thinkStart, event.thinkEnd, event.startsThinking)
@@ -101,5 +111,11 @@ class SendMessage @Inject constructor(
             }
         }
         return turns.dropWhile { !it.fromUser }
+    }
+
+    companion object {
+        /** Shown on the question bubble instead of a file name. */
+        const val PHOTO_LABEL = "Foto"
+        const val DEFAULT_PHOTO_PROMPT = "Jelaskan isi foto ini dalam Bahasa Indonesia."
     }
 }

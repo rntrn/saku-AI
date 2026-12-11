@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
@@ -34,6 +35,10 @@ class LlamaEngine @Inject constructor(@ApplicationContext private val context: C
         private set
 
     @Volatile
+    override var visionReady: Boolean = false
+        private set
+
+    @Volatile
     private var stopRequested = false
 
     private val native by lazy {
@@ -52,6 +57,8 @@ class LlamaEngine @Inject constructor(@ApplicationContext private val context: C
             handle = native.nativeLoad(config.path, config.threads, config.contextSize)
             check(handle != 0L) { "Model gagal dimuat. File rusak, tidak didukung, atau RAM kurang." }
             loaded = config
+            // A vision encoder that fails to load only turns the photo feature off; text chat still works.
+            visionReady = config.mmprojPath?.let { native.nativeLoadVision(handle, it) } ?: false
         }
     }
 
@@ -69,41 +76,63 @@ class LlamaEngine @Inject constructor(@ApplicationContext private val context: C
                 options.temperature,
             )
             check(started >= 0) { if (started == -2) "Pertanyaan terlalu panjang." else "Gagal membaca pertanyaan." }
-            if (started == 0) {
-                val (promptTokens, promptMs) = native.nativeStats(handle).toList()
-                val (thinkStart, thinkEnd, open) = native.nativeThinking(handle)
-                emit(GenerationEvent.PromptRead(promptTokens.toInt(), promptMs / 1000, thinkStart, thinkEnd, open == "1"))
-                val decoder = Utf8Stream()
-                val threads = checkNotNull(loaded).threads
-                var heat = Heat.NORMAL
-                var checkAt = 0L
-                while (true) {
-                    if (SystemClock.elapsedRealtime() >= checkAt) {
-                        var next = options.heat()
-                        if (next != heat) emit(GenerationEvent.HeatChanged(next))
-                        heat = next
-                        while (next == Heat.HOT && !stopRequested) {
-                            delay(COOLING_CHECK_MS)
-                            next = options.heat()
-                        }
-                        if (next != heat) emit(GenerationEvent.HeatChanged(next))
-                        heat = next
-                        native.nativeSetThreads(handle, if (heat == Heat.NORMAL) threads else maxOf(1, threads / 2))
-                        checkAt = SystemClock.elapsedRealtime() + HEAT_CHECK_MS
-                    }
-                    val bytes = native.nativeNext(handle) ?: break
-                    val text = decoder.append(bytes)
-                    if (text.isNotEmpty()) emit(GenerationEvent.Token(text))
-                }
-            }
-            val (promptTokens, promptMs, generated, generateMs) = native.nativeStats(handle).toList()
-            emit(
-                GenerationEvent.Done(
-                    GenerationStats(promptTokens.toInt(), promptMs / 1000, generated.toInt(), generateMs / 1000),
-                ),
-            )
+            if (started == 0) streamAnswer(options)
+            emitDone()
         }
     }.flowOn(dispatcher)
+
+    override fun describeImage(imageBytes: ByteArray, prompt: String, options: GenerationOptions): Flow<GenerationEvent> = flow {
+        mutex.withLock {
+            check(handle != 0L) { "Belum ada model yang dimuat." }
+            check(visionReady) { "Model ini belum bisa membaca foto." }
+            stopRequested = false
+            native.nativeResetStop()
+            val started = native.nativeDescribeImage(
+                handle, imageBytes, prompt.encodeToByteArray(), options.maxTokens, options.temperature,
+            )
+            check(started >= 0) { if (started == -5) "Foto tidak bisa dibaca." else "Gagal memproses foto." }
+            streamAnswer(options)
+            emitDone()
+        }
+    }.flowOn(dispatcher)
+
+    /** Writes the answer token by token after the prompt has been read; shared by text and photo. */
+    private suspend fun FlowCollector<GenerationEvent>.streamAnswer(options: GenerationOptions) {
+        val (promptTokens, promptMs) = native.nativeStats(handle).toList()
+        val (thinkStart, thinkEnd, open) = native.nativeThinking(handle)
+        emit(GenerationEvent.PromptRead(promptTokens.toInt(), promptMs / 1000, thinkStart, thinkEnd, open == "1"))
+        val decoder = Utf8Stream()
+        val threads = checkNotNull(loaded).threads
+        var heat = Heat.NORMAL
+        var checkAt = 0L
+        while (true) {
+            if (SystemClock.elapsedRealtime() >= checkAt) {
+                var next = options.heat()
+                if (next != heat) emit(GenerationEvent.HeatChanged(next))
+                heat = next
+                while (next == Heat.HOT && !stopRequested) {
+                    delay(COOLING_CHECK_MS)
+                    next = options.heat()
+                }
+                if (next != heat) emit(GenerationEvent.HeatChanged(next))
+                heat = next
+                native.nativeSetThreads(handle, if (heat == Heat.NORMAL) threads else maxOf(1, threads / 2))
+                checkAt = SystemClock.elapsedRealtime() + HEAT_CHECK_MS
+            }
+            val bytes = native.nativeNext(handle) ?: break
+            val text = decoder.append(bytes)
+            if (text.isNotEmpty()) emit(GenerationEvent.Token(text))
+        }
+    }
+
+    private suspend fun FlowCollector<GenerationEvent>.emitDone() {
+        val (promptTokens, promptMs, generated, generateMs) = native.nativeStats(handle).toList()
+        emit(
+            GenerationEvent.Done(
+                GenerationStats(promptTokens.toInt(), promptMs / 1000, generated.toInt(), generateMs / 1000),
+            ),
+        )
+    }
 
     override fun stop() {
         stopRequested = true
@@ -119,6 +148,7 @@ class LlamaEngine @Inject constructor(@ApplicationContext private val context: C
         if (handle != 0L) native.nativeFree(handle)
         handle = 0L
         loaded = null
+        visionReady = false
     }
 
     private companion object {

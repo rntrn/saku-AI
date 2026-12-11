@@ -31,6 +31,7 @@ private class MemoryStore : ChatStore {
 private class FakeEngine(private val pieces: List<String>, private val thinking: Boolean = false) : LlmEngine {
     var asked: List<ChatTurn> = emptyList()
     override val loaded: ModelConfig? = null
+    override val visionReady: Boolean = false
     override suspend fun load(config: ModelConfig) = Unit
     override fun generate(turns: List<ChatTurn>, options: GenerationOptions) = flow {
         asked = turns
@@ -38,6 +39,8 @@ private class FakeEngine(private val pieces: List<String>, private val thinking:
         pieces.forEach { emit(GenerationEvent.Token(it)) }
         emit(GenerationEvent.Done(GenerationStats(10, 0.5, pieces.size, 1.0)))
     }
+    override fun describeImage(imageBytes: ByteArray, prompt: String, options: GenerationOptions) =
+        flow<GenerationEvent> { error("not used in these tests") }
     override fun stop() = Unit
     override fun unload() = Unit
 }

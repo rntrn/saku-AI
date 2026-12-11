@@ -11,7 +11,7 @@ Angka SUHU adalah suhu baterai, karena Android tidak memberi aplikasi suhu CPU.
 | Sambutan | Logo, tiga keunggulan, tombol Mulai | Selesai |
 | Kenali HP | Chip, RAM, jatah AI, sisa penyimpanan, kelas AI, isian manual | Scan asli |
 | Usulan model | Model saran, pilihan lain, progres unduh | Unduhan simulasi |
-| Chat | Statistik, gelembung, Markdown (judul/bold/list), blok kode + Salin, Think, lampiran file, mikrofon, baca keras, Kirim/Stop | Tersambung ke mesin |
+| Chat | Statistik, gelembung, Markdown (judul/bold/list), blok kode + Salin, Think, lampiran file, foto (kamera/galeri, hanya untuk model yang bagian fotonya terpasang), mikrofon, baca keras, Kirim/Stop | Tersambung ke mesin |
 | Riwayat chat | Daftar percakapan tersimpan, buka lagi atau hapus | Tersambung ke mesin |
 | Daftar model | Semua model dan labelnya | Hanya baca |
 | Pengaturan | Thread, konteks, temperature, batas suhu | Tersambung ke mesin |

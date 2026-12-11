@@ -21,8 +21,10 @@ set(LLAMA_BUILD_TOOLS OFF)
 set(LLAMA_BUILD_EXAMPLES OFF)
 set(LLAMA_BUILD_SERVER OFF)
 set(LLAMA_OPENSSL OFF)
+set(LLAMA_BUILD_MTMD ON) # the "describe this photo" feature; just the library, no CLI/server
+set(MTMD_VIDEO OFF CACHE BOOL "" FORCE) # video needs an ffmpeg binary, which a phone does not have
 
 add_subdirectory(llama.cpp build-llama)
 
 add_library(sakuai SHARED llm_bridge.cpp)
-target_link_libraries(sakuai llama llama-common log)
+target_link_libraries(sakuai llama llama-common mtmd log)

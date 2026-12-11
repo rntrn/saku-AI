@@ -38,6 +38,13 @@ class LocalModels @Inject constructor(@ApplicationContext private val context: C
 
     fun list(): List<File> = scan().map { it.file }
 
+    /** A model's vision encoder named [name], complete ([bytes] long when known), wherever models are kept. */
+    fun findCompanion(name: String, bytes: Long?): File? {
+        val own = appFolder.listFiles().orEmpty().asSequence()
+        val shared = if (canReadDownloads()) downloadFolder.walkTopDown().maxDepth(3) else emptySequence()
+        return (own + shared).firstOrNull { it.isFile && it.name == name && (bytes == null || it.length() == bytes) }
+    }
+
     private val preferences = context.getSharedPreferences("models", Context.MODE_PRIVATE)
 
     /** The model Chat uses: the chosen file, or the first one if that is gone. */
