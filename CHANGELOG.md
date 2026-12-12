@@ -3,6 +3,11 @@
 Bagian versi di sini dipakai `scripts/release.ps1` sebagai teks rilis GitHub, jadi setiap
 versi baru **wajib** punya bagian `## vX.Y.Z` sebelum dirilis.
 
+## v0.15.2
+
+- **Model tidak lagi mengarang "hasil pencarian"**: instruksi sistem sekarang melarang model mengaku sudah mencari atau membuka internet, atau menyebut tanggal/skor/harga/jabatan terkini sebagai fakta pasti (sebelumnya bisa menjawab percaya diri padahal salah/ketinggalan zaman, karena memang tidak pernah benar-benar terhubung ke internet).
+- **Cari internet lebih luas, bukan cuma "berita"**: pesan seperti "cari siapa pelatih timnas inggris di internet", "carikan X di google", atau cuma "cari di internet" (topiknya diambil dari pertanyaan sebelumnya di chat yang sama) sekarang langsung membuka Cari berita, bukan dijawab model dari ingatannya sendiri.
+
 ## v0.15.1
 
 - **Format jawaban**: `*miring*` (bintang satu) sekarang dirapikan jadi teks miring, bukan tampil apa adanya; `3 * 5` tetap apa adanya karena dikelilingi spasi.

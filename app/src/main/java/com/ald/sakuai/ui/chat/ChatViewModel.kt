@@ -487,14 +487,15 @@ class ChatViewModel @Inject constructor(
         val photos = _state.value.photos
         // The model has no live data: a message shaped like "carikan berita X" is searched, not asked.
         if (document == null && photos.isEmpty()) {
-            val topic = newsSearchTopic(text)
+            val previousQuestion = _state.value.messages.lastOrNull { it.fromUser }?.text
+            val topic = newsSearchTopic(text, previousQuestion)
             if (topic != null) {
                 if (settings.settings.value.webBrowsing) {
                     _state.update { it.copy(draft = "", error = null, autoNewsTopic = topic) }
                     searchNews(topic)
                 } else {
                     _state.update {
-                        it.copy(error = "Saku AI tidak bisa mengambil berita langsung. Nyalakan \"Baca halaman web\" di Pengaturan, lalu coba lagi.")
+                        it.copy(error = "Saku AI tidak bisa mencari di internet langsung. Nyalakan \"Baca halaman web\" di Pengaturan, lalu coba lagi.")
                     }
                 }
                 return

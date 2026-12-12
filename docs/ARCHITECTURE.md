@@ -171,6 +171,13 @@ sequenceDiagram
 - `Settings.webBrowsing` mati secara baku (sama seperti `onlineSpeech`): ini satu-satunya bagian
   chat yang tidak offline, jadi harus dinyalakan sendiri. Scraping toko belanja (SPA, anti-bot,
   sering melanggar ToS) dan nasihat beli/jual saham sengaja tidak dibuat.
+- **Cari otomatis saat diminta**: `newsSearchTopic` (`NewsFeed.kt`, fungsi murni) mengenali pesan
+  yang sebenarnya perintah cari, bukan pertanyaan — "cari berita X", "cari X di internet/google",
+  atau perintah kosong "cari di internet" yang topiknya diambil dari pertanyaan sebelumnya di chat
+  yang sama. `ChatViewModel.onRunButton` mencegat pesan seperti itu sebelum sampai ke model: kalau
+  "Baca halaman web" menyala, dialog Cari berita langsung terbuka dan mencari; kalau mati, muncul
+  pesan yang menjelaskan cara menyalakannya. Ini menutup celah model mengarang jawaban seolah baru
+  mencari, padahal ia tidak pernah benar-benar terhubung ke internet.
 
 ## Kunci aplikasi
 
@@ -251,6 +258,10 @@ sequenceDiagram
 - Instruksi sistem yang sama meminta rumus ditulis sebagai teks biasa. LaTeX yang tetap muncul
   (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) diubah `plainMath` (`domain/PlainMath.kt`) sebelum tampil
   dan dibaca: `\times` → ×, `10^{15}` → 10¹⁵, `\frac{a}{b}` → a/b. `$5 dan $10` tetap uang.
+- Instruksi sistem yang sama juga melarang model mengaku sudah mencari/membuka internet, atau
+  menyebut tanggal/skor/harga/jabatan terkini sebagai fakta pasti — modelnya memang tidak pernah
+  terhubung ke internet, jadi kalau dibiarkan ia mengarang jawaban seolah baru mencari (lihat
+  "Cari otomatis saat diminta" di bawah untuk jalur yang benar-benar mencari).
 
 ## Membaca file
 

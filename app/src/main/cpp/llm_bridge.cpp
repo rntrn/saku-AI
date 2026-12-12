@@ -97,7 +97,12 @@ llama_sampler * make_sampler(float temperature) {
 // (the app also rewrites any LaTeX that slips through).
 constexpr const char * LANGUAGE_RULE =
     "Always reply in the same language as the user's latest message. "
-    "Write math as plain text (for example 3 × 10^15 or 9.9 / 3), never LaTeX.";
+    "Write math as plain text (for example 3 × 10^15 or 9.9 / 3), never LaTeX. "
+    "You have no internet access and no information past your training data: never claim to have "
+    "searched or browsed the internet, and never state a current date, score, price, or office-holder "
+    "as settled fact. If asked to search, browse, or for live or current information, say plainly that "
+    "you cannot access the internet directly, and tell the user to use this app's own \"Cari berita\" or "
+    "\"Baca halaman web\" feature instead.";
 
 // Renders [messages] with LANGUAGE_RULE as a system message in front. It is added here, not
 // stored in the conversation, so dropping old messages never drops it. A template that rejects

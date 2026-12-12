@@ -109,4 +109,24 @@ class WebReadingTest {
         assertNull(newsSearchTopic("ringkas berita yang baru saja saya baca"))
         assertNull(newsSearchTopic(""))
     }
+
+    @Test
+    fun aSearchCommandWithItsOwnTopicIsFoundEvenOutsideNews() {
+        assertEquals(
+            "siapa pelatih timnas inggris",
+            newsSearchTopic("cari siapa pelatih timnas inggris di internet", previousQuestion = "lupakan"),
+        )
+        assertEquals("cuaca jakarta", newsSearchTopic("carikan cuaca jakarta di google"))
+    }
+
+    @Test
+    fun aBareSearchCommandFallsBackToThePreviousQuestion() {
+        assertEquals(
+            "siapa pelatih timnas sepakbola inggris sekarang",
+            newsSearchTopic("cari di internet", previousQuestion = "siapa pelatih timnas sepakbola inggris sekarang"),
+        )
+        assertEquals("itu tadi", newsSearchTopic("coba cari itu di google", previousQuestion = "itu tadi"))
+        assertNull(newsSearchTopic("cari di internet", previousQuestion = null))
+        assertNull(newsSearchTopic("cari di internet", previousQuestion = "  "))
+    }
 }

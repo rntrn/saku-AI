@@ -41,15 +41,38 @@ fun parseRssItems(xml: String): List<NewsItem> {
 private fun Element.text(tag: String): String =
     getElementsByTagName(tag).item(0)?.textContent?.trim().orEmpty()
 
-/**
- * The topic of a message that is really a request to search the news (e.g. "carikan berita pajak
- * terkini" or "cari berita tentang Lionel Messi"), or null for an ordinary question. The model has
- * no live data, so a message shaped like this is answered by searching instead of asking it.
- */
+/** "cari berita pajak terkini" or "cari berita tentang Lionel Messi": the topic is right there. */
 private val newsRequest = Regex(
     """^\s*cari(?:kan|in)?\s+(?:berita|kabar)\s*(?:tentang\s+)?(.+?)\s*[.!?]*$""",
     RegexOption.IGNORE_CASE,
 )
 
-fun newsSearchTopic(text: String): String? =
-    newsRequest.matchEntire(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+/** "cari siapa pelatih timnas inggris di internet" or "carikan itu di google": topic before "di ...". */
+private val searchOnlineWithTopic = Regex(
+    """^\s*(?:coba\s+)?cari(?:kan|in)?\s+(.+?)\s+di\s+(?:internet|google|web)\s*[.!?]*$""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** "cari di internet" or "coba cari itu di google": a bare command with no topic of its own. */
+private val bareSearchOnline = Regex(
+    """^\s*(?:coba\s+)?cari(?:kan|in)?(?:\s+(?:ini|itu))?\s+di\s+(?:internet|google|web)\s*[.!?]*$""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val fillerWords = setOf("ini", "itu")
+
+/**
+ * The topic of a message that is really a request to search the internet (news or otherwise), or
+ * null for an ordinary question. The model has no live data and no browsing of its own, so a
+ * message shaped like this is answered by actually searching, instead of letting it guess.
+ *
+ * A bare command with no topic of its own ("cari di internet") falls back to [previousQuestion] —
+ * normally the user's own question just before it in the same chat.
+ */
+fun newsSearchTopic(text: String, previousQuestion: String? = null): String? {
+    newsRequest.matchEntire(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    searchOnlineWithTopic.matchEntire(text)?.groupValues?.get(1)?.trim()
+        ?.takeIf { it.isNotEmpty() && it.lowercase() !in fillerWords }?.let { return it }
+    if (bareSearchOnline.matches(text.trim())) return previousQuestion?.trim()?.takeIf { it.isNotEmpty() }
+    return null
+}
