@@ -17,8 +17,11 @@ interface ChatStore {
 
     suspend fun delete(chatId: Long)
 
-    /** Conversations with a message (question or answer) that contains [query], any letter case. */
-    suspend fun chatsContaining(query: String): Set<Long>
+    /**
+     * Conversations with a message (question or answer) that contains [query], any letter case,
+     * each with the text of its first such message.
+     */
+    suspend fun searchChats(query: String): Map<Long, String>
 }
 
 /** Escapes % and _ so a search for "50%" means the text "50%", not "50 then anything". */

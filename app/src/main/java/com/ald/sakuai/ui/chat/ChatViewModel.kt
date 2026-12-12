@@ -5,6 +5,9 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ald.sakuai.data.ChatExporter
+import com.ald.sakuai.data.chat.ChatBackup
+import com.ald.sakuai.domain.QuickAction
+import com.ald.sakuai.domain.applyQuickAction
 import com.ald.sakuai.data.model.CatalogRepository
 import com.ald.sakuai.data.model.LocalModels
 import com.ald.sakuai.data.DocumentReader
@@ -100,6 +103,7 @@ class ChatViewModel @Inject constructor(
     private val speech: SpeechInput,
     private val speaker: Speaker,
     private val exporter: ChatExporter,
+    private val backup: ChatBackup,
 ) : ViewModel() {
 
     private var listenJob: Job? = null
@@ -133,8 +137,8 @@ class ChatViewModel @Inject constructor(
     private val _historyQuery = MutableStateFlow("")
     val historyQuery = _historyQuery.asStateFlow()
 
-    /** Conversations that contain the search text; null while there is nothing to search for. */
-    private val _historyMatches = MutableStateFlow<Set<Long>?>(null)
+    /** Conversations that contain the search text, with the matching message; null while nothing is searched. */
+    private val _historyMatches = MutableStateFlow<Map<Long, String>?>(null)
     val historyMatches = _historyMatches.asStateFlow()
     private var searchJob: Job? = null
 
@@ -147,7 +151,7 @@ class ChatViewModel @Inject constructor(
         }
         searchJob = viewModelScope.launch {
             delay(250) // wait for the typing to pause
-            _historyMatches.value = store.chatsContaining(query)
+            _historyMatches.value = store.searchChats(query)
         }
     }
 
@@ -171,6 +175,57 @@ class ChatViewModel @Inject constructor(
                 _state.update { it.copy(exporting = false) }
             }
         }
+    }
+
+    /** What happened to the last backup or restore, for the settings screen; null when nothing yet. */
+    private val _backupStatus = MutableStateFlow<String?>(null)
+    val backupStatus = _backupStatus.asStateFlow()
+    private var backupJob: Job? = null
+
+    fun writeBackup(uri: Uri) {
+        if (backupJob?.isActive == true) return
+        _backupStatus.value = "Menyimpan cadangan…"
+        backupJob = viewModelScope.launch {
+            _backupStatus.value = try {
+                val chats = backup.write(uri)
+                "Tersimpan: $chats percakapan."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Gagal menyimpan: ${e.message ?: "kesalahan tak dikenal"}"
+            }
+        }
+    }
+
+    fun restoreBackup(uri: Uri) {
+        if (backupJob?.isActive == true) return
+        _backupStatus.value = "Memulihkan…"
+        backupJob = viewModelScope.launch {
+            _backupStatus.value = try {
+                history.join()
+                // Past the chat on screen too, which may be new and not stored yet.
+                val added = backup.restore(uri, firstFreeChatId = maxOf(maxChatId, chatId) + 1)
+                maxChatId = maxOf(maxChatId, store.latestChatId() ?: 0L)
+                if (added == 0) "Semua percakapan di cadangan ini sudah ada." else "Dipulihkan: $added percakapan."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Gagal memulihkan: ${e.message ?: "kesalahan tak dikenal"}"
+            }
+        }
+    }
+
+    /** Fills the message box with a ready instruction; nothing is sent until the user taps send. */
+    fun quickAction(action: QuickAction) = _state.update {
+        it.copy(draft = applyQuickAction(action, it.draft, it.document != null, it.photos.isNotEmpty()))
+    }
+
+    /** Unsent text per conversation, so switching chats does not lose what was being typed. */
+    private val drafts = mutableMapOf<Long, String>()
+
+    private fun keepDraft() {
+        val draft = _state.value.draft
+        if (draft.isBlank()) drafts.remove(chatId) else drafts[chatId] = draft
     }
 
     /** Turns hands-free talking on or off. On starts listening right away. */
@@ -205,17 +260,20 @@ class ChatViewModel @Inject constructor(
     fun openChat(id: Long) {
         if (id == chatId) return
         listenJob?.cancel()
+        keepDraft()
         chatId = id
         if (id > maxChatId) maxChatId = id
+        val draft = drafts.remove(id).orEmpty()
         viewModelScope.launch {
             val messages = store.messages(chatId)
-            _state.update { it.copy(messages = messages, draft = "", document = null, photos = emptyList(), error = null) }
+            _state.update { it.copy(messages = messages, draft = draft, document = null, photos = emptyList(), error = null) }
         }
     }
 
     fun deleteChat(id: Long) {
         viewModelScope.launch {
             store.delete(id)
+            drafts.remove(id)
             _chatHistory.update { list -> list.filterNot { it.chatId == id } }
             if (id == chatId && !_state.value.running) {
                 maxChatId++
@@ -249,18 +307,28 @@ class ChatViewModel @Inject constructor(
         _state.update { it.copy(listening = "", error = null) }
         listenJob = viewModelScope.launch {
             try {
-                speech.listen("id-ID", allowOnline = settings.settings.value.onlineSpeech).collect { heard ->
-                    when (heard) {
-                        is Heard.Partial -> _state.update { it.copy(listening = heard.text) }
-                        is Heard.Final -> {
-                            _state.update {
-                                val said = (it.draft + " " + heard.text).trim()
-                                it.copy(draft = said, listening = null)
+                var tries = 0
+                while (true) {
+                    var heardWords = false
+                    val voiceMode = _state.value.voiceMode
+                    speech.listen("id-ID", allowOnline = settings.settings.value.onlineSpeech, patient = voiceMode).collect { heard ->
+                        when (heard) {
+                            is Heard.Partial -> _state.update { it.copy(listening = heard.text) }
+                            is Heard.Final -> {
+                                heardWords = heard.text.isNotBlank()
+                                _state.update {
+                                    val said = (it.draft + " " + heard.text).trim()
+                                    it.copy(draft = said, listening = null)
+                                }
+                                // Hands-free: no tap needed to send what was just said.
+                                if (_state.value.voiceMode && heardWords) onRunButton()
                             }
-                            // Hands-free: no tap needed to send what was just said.
-                            if (_state.value.voiceMode && heard.text.isNotBlank()) onRunButton()
                         }
                     }
+                    // Hands-free and nothing was said: listen again a few times before giving up.
+                    if (heardWords || !_state.value.voiceMode || _state.value.running || tries >= SILENT_RETRIES) break
+                    tries++
+                    _state.update { it.copy(listening = "") }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -334,6 +402,7 @@ class ChatViewModel @Inject constructor(
 
     fun newChat() {
         if (_state.value.running || _state.value.messages.isEmpty()) return
+        keepDraft()
         maxChatId++
         chatId = maxChatId
         _state.update { it.copy(messages = emptyList(), draft = "", document = null, photos = emptyList(), error = null) }
@@ -497,6 +566,8 @@ class ChatViewModel @Inject constructor(
         const val MEASURE_AFTER = 24
         const val ANSWER_TOKENS = 1024
         const val SPEECH_START_TIMEOUT_MS = 5000
+        /** Times the mic reopens on its own in voice mode when nothing was heard. */
+        const val SILENT_RETRIES = 2
     }
 
     private fun withDevice(stats: LiveStats) =

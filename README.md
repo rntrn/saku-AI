@@ -106,6 +106,27 @@ pertama dan waktu terakhir dibalas. Ketuk salah satu untuk membukanya lagi;
 "Hapus" membuang percakapan itu permanen dari HP.
 
 Kolom **Cari** di atas daftar mencari kata di semua pertanyaan dan jawaban, bukan hanya judul.
+Potongan kalimat yang cocok tampil dengan kata yang disorot. Pilih **Semua / 7 hari / 30 hari**
+untuk menyaring menurut waktu.
+
+Teks yang belum terkirim disimpan per chat, jadi tidak hilang saat pindah ke chat lain.
+
+## Aksi cepat
+
+Tombol **Ringkas**, **Terjemahkan**, **Perbaiki tulisan** (dan **Jelaskan foto** bila ada foto)
+di atas kolom ketik. Tombol ini hanya mengisi perintah di kolom ketik: teks yang sudah Anda ketik
+jadi bahan perintahnya, atau, bila kolom kosong, dokumen/foto yang dilampirkan. Anda tetap yang
+menekan kirim.
+
+## Cadangan dan kunci
+
+Menu **⋮** → **Pengaturan & tema** → **Privasi & data**:
+
+- **Cadangkan** menyimpan semua percakapan ke satu file `.json`, di HP atau di Drive lewat
+  pemilih file Android. **Pulihkan** membaca file itu di HP baru; hanya chat yang belum ada
+  yang ditambahkan, jadi aman dipulihkan dua kali.
+- **Kunci aplikasi** meminta sidik jari, wajah, atau kunci layar HP saat Saku AI dibuka, dan
+  lagi setelah 30 detik ditinggal. HP harus sudah punya kunci layar.
 
 ## Foto
 
@@ -134,7 +155,9 @@ Widget tidak menjalankan model sendiri, supaya HP tetap ringan.
 - **"Baca jawaban keras-keras"** di Pengaturan membacakan jawaban model dengan pembaca
   layar bawaan Android; tidak mengunduh suara apa pun.
 - **Mode suara tanpa sentuh** (menu ⋮ di Chat): bicara → pesan terkirim sendiri → jawaban
-  dibacakan → mikrofon terbuka lagi. Ketuk **Matikan** di bar Mode suara untuk berhenti.
+  dibacakan → mikrofon terbuka lagi. Bar Mode suara menunjukkan statusnya dengan warna:
+  Mendengarkan, Berpikir, Menjawab, Membacakan. Bila tidak ada suara, mikrofon dibuka lagi
+  sampai 2 kali, lalu menunggu Anda mengetuk **Bicara**. Ketuk **Matikan** untuk berhenti.
 - Jawaban dan suara baca mengikuti bahasa pertanyaan (Indonesia atau Inggris).
 
 ## Mengenali HP
@@ -159,6 +182,8 @@ Menu **⋮** di kanan atas Chat → **Pengaturan & tema**.
 |---|---|
 | Tema | Ikuti HP, Ikuti jam (gelap 18.00–06.00), Gelap, atau Terang. |
 | Warna aksen | Ungu, Biru, Hijau, Jingga, atau Merah muda. |
+| Kunci aplikasi | Sidik jari, wajah, atau kunci layar HP sebelum Saku AI terbuka. |
+| Cadangan riwayat | Cadangkan semua chat ke file, atau pulihkan dari file. |
 | Thread CPU | Otomatis memakai core cepat HP. Lebih banyak belum tentu lebih cepat. |
 | Panjang konteks | Seberapa banyak percakapan yang diingat. Lebih panjang memakai RAM lebih banyak. |
 | Gaya jawaban | Tepat untuk fakta dan kode, Kreatif untuk ide. |
@@ -183,7 +208,8 @@ diperiksa dengan SHA-256). Chat berjalan offline.
 - [ ] **Fase 4** — Scan HP asli dan unduh model *(kode selesai, menunggu uji di HP)*
 - [ ] **Fase 5** — Pengaturan, mode Think, proteksi panas, ikon *(kode selesai, menunggu uji di HP)*
 - [x] **Fase 10** — Jelaskan foto (diuji di HP), sampai 5 foto, jawaban ikut bahasa pertanyaan
-- [ ] **Fase 11** — Tema gelap/terang + aksen, mode suara, cari riwayat, bagikan chat, widget *(build lolos, menunggu uji di HP)*
+- [x] **Fase 11** — Tema gelap/terang + aksen, mode suara, cari riwayat, bagikan chat, widget *(v0.13.0, diuji di HP)*
+- [ ] **Fase 12** — Aksi cepat, status mode suara, sorot hasil cari, cadangan riwayat, kunci aplikasi *(kode selesai, menunggu build dan uji di HP)*
 
 Rinciannya di [docs/ROADMAP.md](docs/ROADMAP.md).
 

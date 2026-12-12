@@ -49,12 +49,22 @@ interface ChatDao {
     suspend fun summaries(): List<ChatSummaryRow>
 
     /** SQLite's LIKE ignores letter case for A–Z, which covers Indonesian and English. */
-    @Query("SELECT DISTINCT chatId FROM messages WHERE text LIKE :pattern ESCAPE '\\'")
-    suspend fun chatsMatching(pattern: String): List<Long>
+    @Query("SELECT chatId, text FROM messages WHERE text LIKE :pattern ESCAPE '\\' ORDER BY id")
+    suspend fun messagesMatching(pattern: String): List<MatchRow>
+
+    /** Everything, for a backup. */
+    @Query("SELECT * FROM messages ORDER BY id")
+    suspend fun all(): List<MessageEntity>
+
+    /** One transaction: a restore either lands whole or not at all. */
+    @Insert
+    suspend fun insertAll(messages: List<MessageEntity>)
 
     @Query("DELETE FROM messages WHERE chatId = :chatId")
     suspend fun delete(chatId: Long)
 }
+
+data class MatchRow(val chatId: Long, val text: String)
 
 /** Shape of the grouped query above; not a table of its own. */
 data class ChatSummaryRow(

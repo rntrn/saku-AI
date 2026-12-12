@@ -26,9 +26,9 @@ class SettingsViewModel @Inject constructor(
 
     fun save(settings: Settings) = repository.save(settings)
 
-    /** Back to the automatic engine choices; the look the user picked stays. */
+    /** Back to the automatic engine choices; the look and the lock the user picked stay. */
     fun reset() {
         val current = settings.value
-        repository.save(Settings(theme = current.theme, accent = current.accent))
+        repository.save(Settings(theme = current.theme, accent = current.accent, appLock = current.appLock))
     }
 }

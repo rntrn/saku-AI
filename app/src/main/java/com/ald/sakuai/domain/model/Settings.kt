@@ -12,6 +12,8 @@ data class Settings(
     val onlineSpeech: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.VIOLET,
+    /** Asks for the phone's fingerprint, face or screen lock before the app shows anything. */
+    val appLock: Boolean = false,
 )
 
 enum class ThemeMode(val label: String) {

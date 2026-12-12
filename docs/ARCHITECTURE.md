@@ -124,9 +124,18 @@ sequenceDiagram
 - `ChatViewModel` dipindah ke tingkat `SakuAiNavHost` (sama seperti `ModelsViewModel`),
   supaya layar riwayat bisa memerintahkan percakapan yang sama untuk berpindah `chatId`
   tanpa kehilangan status sedang menulis bila ada.
-- Pencarian: `ChatDao.chatsMatching` mencari teks pertanyaan dan jawaban dengan `LIKE`
-  (`%` dan `_` di kata kunci di-escape oleh `likePattern`). Skema database tidak berubah,
-  jadi tidak ada migrasi. Folder/tag sengaja ditunda karena butuh migrasi.
+- Pencarian: `ChatDao.messagesMatching` mencari teks pertanyaan dan jawaban dengan `LIKE`
+  (`%` dan `_` di kata kunci di-escape oleh `likePattern`); `ChatStore.searchChats` mengembalikan
+  pesan cocok pertama per chat, dan `snippetAround` memotongnya di sekitar kata yang disorot.
+  Filter tanggal (`HistoryRange`) memakai `updatedAt` di daftar, tanpa query baru. Skema database
+  tidak berubah, jadi tidak ada migrasi. Folder/tag, kunci per chat, dan filter per model sengaja
+  ditunda karena butuh migrasi.
+- Cadangan: `ChatBackup` menulis semua baris `messages` sebagai JSON (`BackupFile`, format
+  `saku-ai-backup` versi 1) ke file yang dipilih lewat Storage Access Framework, jadi tidak perlu
+  izin penyimpanan atau login Drive. Memulihkan memakai `planRestore`: chat yang pesan pertamanya
+  (waktu, pengirim, teks) sudah ada dilewati; sisanya mendapat `chatId` baru di atas chat yang ada
+  dan di atas chat kosong yang sedang terbuka, lalu dimasukkan dalam satu transaksi.
+- Draf: `ChatViewModel` menyimpan teks belum terkirim per `chatId` (hanya di memori).
 - Bagikan: `ChatExporter` membuat teks (`transcriptText`) atau PDF A4 (`PdfDocument`,
   di `cache/exports/`, lewat FileProvider) lalu membuka share sheet Android. Isi file
   lampiran dan "Pemikiran" tidak ikut; rumus sudah dirapikan `plainMath`.
@@ -141,12 +150,33 @@ sequenceDiagram
   tidak mengubah keduanya.
 - `MainActivity` memasang palet sebelum frame pertama (tidak berkedip gelap) dan
   mengganti warna ikon status bar sesuai gelap/terang.
+- Tema ikut lokasi (GPS) dan pemilih warna bebas sengaja tidak dibuat: yang pertama butuh izin
+  lokasi, yang kedua bisa menghasilkan warna yang tidak terbaca di salah satu tema.
+
+## Kunci aplikasi
+
+- `Settings.appLock`; memakai `android.hardware.biometrics.BiometricPrompt` bawaan
+  (`BIOMETRIC_WEAK or DEVICE_CREDENTIAL`, API 30+), jadi tanpa library baru dan tanpa PIN
+  milik Saku AI sendiri. Menyalakannya mewajibkan HP punya kunci layar dan satu kali buka kunci.
+- `LockScreen` menutupi aplikasi sebagai lapisan di atas `SakuAiNavHost`, bukan menggantikannya:
+  navigasi, jawaban yang sedang ditulis, dan hasil pemilih file/kamera tidak hilang.
+- Terkunci saat aplikasi dibuka dan setelah 30 detik tidak terlihat (`AppLock.GRACE_MILLIS`);
+  rotasi dan layar PIN dari prompt itu sendiri tidak dihitung. Ketukan widget saat terkunci
+  ditahan sampai terbuka, supaya keyboard tidak muncul di atas layar kunci.
+- Bila kunci layar HP dihapus setelah fitur ini menyala, aplikasi terbuka tanpa prompt
+  (tidak ada yang bisa diminta), daripada terkunci selamanya.
 
 ## Mode suara dan widget
 
 - Mode suara (menu ⋮ di Chat): mikrofon terbuka → kalimat final langsung dikirim →
   jawaban dibacakan → mikrofon terbuka lagi. Layar tetap menyala selama mode ini aktif.
-  Bila tidak ada suara terdengar, putaran berhenti dan pengguna mengetuk mikrofon lagi.
+  Bila tidak ada suara terdengar, mikrofon dibuka lagi sampai 2 kali (`SILENT_RETRIES`), lalu
+  menunggu tombol **Bicara**. Di mode ini pengenal suara diminta menunggu jeda 2 detik sebelum
+  kalimat dianggap selesai (sebagian HP mengabaikan permintaan ini; VAD sendiri belum dibuat).
+- Status di bar (`VoicePhase`): Mendengarkan, Berpikir (sebelum kata pertama jawaban),
+  Menjawab, Membacakan, Siap, masing-masing dengan warna dan titik berdenyut.
+- Aksi cepat (`QuickAction`) hanya mengisi kolom ketik; mengetuk aksi lain mengganti perintah
+  sebelumnya (`stripInstruction`), bukan menumpuknya.
 - Widget `QuickAskWidget` hanya membuka Chat dengan keyboard siap (`ACTION_QUICK_ASK`).
   Widget tidak menjalankan model sendiri: memuat model 2–3 GB di latar belakang sering
   dimatikan Android dan membuat HP berat.

@@ -77,7 +77,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ald.sakuai.R
+import com.ald.sakuai.domain.QuickAction
 import com.ald.sakuai.domain.Segment
+import com.ald.sakuai.domain.quickActions
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
 import com.ald.sakuai.domain.plainMath
 import com.ald.sakuai.domain.segments
 import com.ald.sakuai.ui.components.IconSquare
@@ -106,6 +117,7 @@ fun ChatScreen(
     onVoiceMode: () -> Unit,
     onShareText: () -> Unit,
     onSharePdf: () -> Unit,
+    onQuickAction: (QuickAction) -> Unit,
     /** Changes when the home-screen widget opened the app: the input then gets the keyboard. */
     focusRequest: Long = 0L,
 ) {
@@ -203,7 +215,8 @@ fun ChatScreen(
             )
             PrimaryButton("Pilih file model", onClick = onPickModel)
         } else {
-            if (state.voiceMode) VoiceModeBar(state, onStop = onVoiceMode)
+            if (state.voiceMode) VoiceModeBar(state, onListen = onMic, onStop = onVoiceMode)
+            if (!state.running && !state.voiceMode) QuickActions(state.photos.isNotEmpty(), onQuickAction)
             InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onAttachPhotos, onRemovePhoto, onMic, onRun, focusRequest)
         }
     }
@@ -213,16 +226,62 @@ fun ChatScreen(
 private fun MenuIcon(icon: Int) =
     Icon(painterResource(icon), contentDescription = null, tint = Saku.TextMuted, modifier = Modifier.size(18.dp))
 
+/** Ready instructions above the message box; they fill it, the user still sends. */
+@Composable
+private fun QuickActions(hasPhotos: Boolean, onAction: (QuickAction) -> Unit) {
+    Row(
+        Modifier.padding(top = 10.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        quickActions(hasPhotos).forEach { action ->
+            val shape = RoundedCornerShape(12.dp)
+            Text(
+                action.label,
+                Modifier.clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape)
+                    .clickable(role = Role.Button) { onAction(action) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                color = Saku.TextSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+/** What hands-free talking is doing; each phase has its own color so it reads at a glance. */
+private enum class VoicePhase(val label: String, val pulses: Boolean) {
+    LISTENING("Mendengarkan… silakan bicara", true),
+    THINKING("Berpikir…", true),
+    ANSWERING("Menjawab…", true),
+    SPEAKING("Membacakan jawaban…", true),
+    WAITING("Siap. Ketuk Bicara untuk bertanya.", false),
+}
+
+private fun voicePhase(state: ChatState): VoicePhase = when {
+    state.listening != null -> VoicePhase.LISTENING
+    state.running && state.streaming?.answer.isNullOrEmpty() -> VoicePhase.THINKING
+    state.running -> VoicePhase.ANSWERING
+    state.speaking -> VoicePhase.SPEAKING
+    else -> VoicePhase.WAITING
+}
+
+@Composable
+private fun phaseColor(phase: VoicePhase): Color = when (phase) {
+    VoicePhase.LISTENING -> Saku.Green
+    VoicePhase.THINKING -> Saku.Amber
+    VoicePhase.ANSWERING -> Saku.Cyan
+    VoicePhase.SPEAKING -> Saku.Lavender
+    VoicePhase.WAITING -> Saku.TextMuted
+}
+
 /** Says what hands-free talking is doing right now, with a way out. */
 @Composable
-private fun VoiceModeBar(state: ChatState, onStop: () -> Unit) {
+private fun VoiceModeBar(state: ChatState, onListen: () -> Unit, onStop: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
-    val doing = when {
-        state.listening != null -> "Mendengarkan… silakan bicara"
-        state.running -> "Menyiapkan jawaban…"
-        state.speaking -> "Membacakan jawaban…"
-        else -> "Ketuk mikrofon untuk bicara lagi"
-    }
+    val phase = voicePhase(state)
+    val color = phaseColor(phase)
+    val pulse by rememberInfiniteTransition(label = "voice").animateFloat(
+        initialValue = 1f, targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse",
+    )
     Row(
         Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape)
             .background(Brush.horizontalGradient(listOf(Saku.Violet.copy(alpha = 0.22f), Saku.Cyan.copy(alpha = 0.12f))))
@@ -230,10 +289,21 @@ private fun VoiceModeBar(state: ChatState, onStop: () -> Unit) {
             .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_wave), contentDescription = null, tint = Saku.Lavender, modifier = Modifier.size(18.dp))
+        Box(
+            Modifier.size(12.dp).alpha(if (phase.pulses) pulse else 1f).clip(CircleShape).background(color)
+                .semantics { contentDescription = phase.label },
+        )
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text("Mode suara", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-            Text(doing, color = Saku.TextSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(phase.label, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (phase == VoicePhase.WAITING) {
+            Text(
+                "Bicara",
+                Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onListen)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                color = Saku.Lavender, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            )
         }
         Text(
             "Matikan",

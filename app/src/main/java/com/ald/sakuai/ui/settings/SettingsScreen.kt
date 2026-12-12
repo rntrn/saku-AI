@@ -1,5 +1,16 @@
 package com.ald.sakuai.ui.settings
 
+import android.app.Activity
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.ald.sakuai.ui.lock.AppLock
+import java.time.LocalDate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +54,10 @@ fun SettingsScreen(
     onChange: (Settings) -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,
+    /** What happened to the last backup or restore; null when nothing yet. */
+    backupStatus: String? = null,
+    onBackup: (Uri) -> Unit = {},
+    onRestore: (Uri) -> Unit = {},
 ) {
     ScreenScaffold(
         footer = {
@@ -119,6 +134,63 @@ fun SettingsScreen(
             listOf(40 to "40 °C", 43 to "43 °C", 46 to "46 °C", 0 to "Mati"),
             settings.heatLimit,
         ) { onChange(settings.copy(heatLimit = it)) }
+
+        PrivacySection(settings, onChange, backupStatus, onBackup, onRestore)
+    }
+}
+
+@Composable
+private fun PrivacySection(
+    settings: Settings,
+    onChange: (Settings) -> Unit,
+    backupStatus: String?,
+    onBackup: (Uri) -> Unit,
+    onRestore: (Uri) -> Unit,
+) {
+    val context = LocalContext.current
+    var lockNote by remember { mutableStateOf<String?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(onBackup) }
+    // Some file apps label .json files as plain bytes or text.
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onRestore) }
+
+    Text("Privasi & data", Modifier.padding(top = 30.dp), color = Saku.Lavender, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+    Choices(
+        "Kunci aplikasi",
+        "Minta sidik jari, wajah, atau kunci layar HP saat Saku AI dibuka, dan lagi setelah 30 detik ditinggal.",
+        listOf(false to "Mati", true to "Nyala"),
+        settings.appLock,
+    ) { on ->
+        lockNote = null
+        when {
+            !on -> onChange(settings.copy(appLock = false))
+            !AppLock.available(context) -> lockNote = "Pasang dulu kunci layar (PIN, pola, atau sandi) di Pengaturan HP."
+            else -> (context as? Activity)?.let { activity ->
+                // Checked once now, so the lock is never turned on with a way in that does not work.
+                AppLock.authenticate(
+                    activity, "Nyalakan kunci Saku AI",
+                    onSuccess = { onChange(settings.copy(appLock = true)) },
+                    onFailure = { lockNote = it },
+                )
+            }
+        }
+    }
+    lockNote?.let { Text(it, Modifier.padding(top = 8.dp), color = Saku.Coral, fontSize = 12.sp) }
+
+    Text("Cadangan riwayat chat", Modifier.padding(top = 22.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Text(
+        "Simpan semua percakapan ke satu file (di HP, kartu memori, atau Drive lewat pemilih file), " +
+            "lalu pulihkan di HP baru. Memulihkan hanya menambah chat yang belum ada.",
+        Modifier.padding(top = 4.dp), color = Saku.TextMuted, fontSize = 12.sp, lineHeight = 17.sp,
+    )
+    Row(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceChip("Cadangkan", false, Modifier.weight(1f)) { save.launch("saku-ai-cadangan-${LocalDate.now()}.json") }
+        ChoiceChip("Pulihkan", false, Modifier.weight(1f)) {
+            open.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+        }
+    }
+    backupStatus?.let {
+        val failed = it.startsWith("Gagal")
+        Text(it, Modifier.padding(top = 8.dp), color = if (failed) Saku.Coral else Saku.TextSoft, fontSize = 12.sp)
     }
 }
 

@@ -19,8 +19,12 @@ class ChatRepository @Inject constructor(private val dao: ChatDao) : ChatStore {
 
     override suspend fun delete(chatId: Long) = dao.delete(chatId)
 
-    override suspend fun chatsContaining(query: String): Set<Long> =
-        if (query.isBlank()) emptySet() else dao.chatsMatching(likePattern(query)).toSet()
+    override suspend fun searchChats(query: String): Map<Long, String> {
+        if (query.isBlank()) return emptyMap()
+        val found = LinkedHashMap<Long, String>()
+        for (row in dao.messagesMatching(likePattern(query))) found.putIfAbsent(row.chatId, row.text)
+        return found
+    }
 
     override suspend fun save(message: ChatMessage): ChatMessage {
         val entity = MessageEntity(

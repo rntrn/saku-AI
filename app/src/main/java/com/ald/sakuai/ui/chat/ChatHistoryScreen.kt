@@ -30,7 +30,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ald.sakuai.R
+import com.ald.sakuai.domain.HistoryRange
+import com.ald.sakuai.domain.includes
 import com.ald.sakuai.domain.model.ChatSummary
+import com.ald.sakuai.domain.snippetAround
+import com.ald.sakuai.ui.components.ChoiceChip
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.ald.sakuai.ui.components.Heading
 import com.ald.sakuai.ui.components.ScreenScaffold
 import com.ald.sakuai.ui.components.TopBar
@@ -44,15 +52,20 @@ import java.util.Locale
 fun ChatHistoryScreen(
     chats: List<ChatSummary>,
     query: String,
-    /** Chats whose messages contain [query]; null while nothing is being searched for. */
-    matches: Set<Long>?,
+    /** Chats whose messages contain [query], with the matching text; null while nothing is being searched for. */
+    matches: Map<Long, String>?,
     onQuery: (String) -> Unit,
     onBack: () -> Unit,
     onOpen: (Long) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     var toDelete by remember { mutableStateOf<ChatSummary?>(null) }
-    val shown = if (query.isBlank() || matches == null) chats else chats.filter { it.chatId in matches }
+    var range by rememberSaveable { mutableStateOf(HistoryRange.ALL) }
+    val now = remember { System.currentTimeMillis() }
+    val searching = query.isNotBlank() && matches != null
+    val shown = chats
+        .filter { !searching || it.chatId in matches.orEmpty() }
+        .filter { range.includes(it.updatedAt, now) }
 
     ScreenScaffold {
         TopBar("", R.drawable.ic_back, onBack)
@@ -60,16 +73,26 @@ fun ChatHistoryScreen(
             "Riwayat chat",
             if (chats.isEmpty()) "Belum ada percakapan tersimpan." else "${chats.size} percakapan tersimpan di HP ini.",
         )
-        if (chats.isNotEmpty()) SearchField(query, onQuery)
-        if (query.isNotBlank() && matches != null && shown.isEmpty()) {
-            Text(
-                "Tidak ada chat yang memuat “${query.trim()}”.",
-                Modifier.padding(top = 16.dp), color = Saku.TextMuted, fontSize = 14.sp,
-            )
+        if (chats.isNotEmpty()) {
+            SearchField(query, onQuery)
+            Row(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HistoryRange.entries.forEach { option ->
+                    ChoiceChip(option.label, option == range, Modifier.weight(1f)) { range = option }
+                }
+            }
+        }
+        if (chats.isNotEmpty() && shown.isEmpty()) {
+            val why = when {
+                searching && range == HistoryRange.ALL -> "Tidak ada chat yang memuat “${query.trim()}”."
+                searching -> "Tidak ada chat ${range.label} terakhir yang memuat “${query.trim()}”."
+                else -> "Tidak ada chat dalam ${range.label} terakhir."
+            }
+            Text(why, Modifier.padding(top = 16.dp), color = Saku.TextMuted, fontSize = 14.sp)
         }
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             shown.forEach { chat ->
-                ChatRow(chat, onOpen = { onOpen(chat.chatId) }, onDelete = { toDelete = chat })
+                val found = if (searching) matches?.get(chat.chatId) else null
+                ChatRow(chat, found, query, onOpen = { onOpen(chat.chatId) }, onDelete = { toDelete = chat })
             }
         }
     }
@@ -88,7 +111,7 @@ fun ChatHistoryScreen(
 }
 
 @Composable
-private fun ChatRow(chat: ChatSummary, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun ChatRow(chat: ChatSummary, found: String?, query: String, onOpen: () -> Unit, onDelete: () -> Unit) {
     SakuCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
@@ -98,6 +121,19 @@ private fun ChatRow(chat: ChatSummary, onOpen: () -> Unit, onDelete: () -> Unit)
                     "${chat.messageCount} pesan · ${formatWhen(chat.updatedAt)}",
                     Modifier.padding(top = 2.dp), color = Saku.TextMuted, fontSize = 12.sp,
                 )
+                found?.let { snippetAround(it, query) }?.let { snippet ->
+                    val marked = buildAnnotatedString {
+                        append(snippet.text.substring(0, snippet.matchStart))
+                        withStyle(SpanStyle(color = Saku.Text, fontWeight = FontWeight.Bold, background = Saku.Violet.copy(alpha = 0.3f))) {
+                            append(snippet.text.substring(snippet.matchStart, snippet.matchEnd))
+                        }
+                        append(snippet.text.substring(snippet.matchEnd))
+                    }
+                    Text(
+                        marked, Modifier.padding(top = 6.dp), color = Saku.TextSoft, fontSize = 13.sp,
+                        lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             TextButton(onClick = onDelete) { Text("Hapus", color = Saku.Coral) }
         }

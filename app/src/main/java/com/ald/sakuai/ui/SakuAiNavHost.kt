@@ -128,6 +128,7 @@ fun SakuAiNavHost(widgetLaunch: StateFlow<Long> = MutableStateFlow(0L)) {
                 onVoiceMode = chat::toggleVoiceMode,
                 onShareText = chat::shareText,
                 onSharePdf = chat::sharePdf,
+                onQuickAction = chat::quickAction,
                 focusRequest = quickAsk,
             )
         }
@@ -178,12 +179,16 @@ fun SakuAiNavHost(widgetLaunch: StateFlow<Long> = MutableStateFlow(0L)) {
         composable(Route.SETTINGS) {
             val viewModel: SettingsViewModel = hiltViewModel()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val backupStatus by chat.backupStatus.collectAsStateWithLifecycle()
             SettingsScreen(
                 settings = settings,
                 limits = viewModel.limits,
                 onChange = viewModel::save,
                 onReset = viewModel::reset,
                 onBack = { nav.popBackStack() },
+                backupStatus = backupStatus,
+                onBackup = chat::writeBackup,
+                onRestore = chat::restoreBackup,
             )
         }
     }

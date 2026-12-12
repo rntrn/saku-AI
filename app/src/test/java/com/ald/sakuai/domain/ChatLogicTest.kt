@@ -26,8 +26,8 @@ private class MemoryStore : ChatStore {
         ChatSummary(chatId, messages.first().text, messages.first().attachmentName, 0L, messages.size)
     }
     override suspend fun delete(chatId: Long) { saved.removeAll { it.chatId == chatId } }
-    override suspend fun chatsContaining(query: String) =
-        saved.filter { it.text.contains(query, ignoreCase = true) }.map { it.chatId }.toSet()
+    override suspend fun searchChats(query: String) =
+        saved.filter { it.text.contains(query, ignoreCase = true) }.associate { it.chatId to it.text }
 }
 
 private class FakeEngine(private val pieces: List<String>, private val thinking: Boolean = false) : LlmEngine {

@@ -1,0 +1,55 @@
+package com.ald.sakuai.domain
+
+/** One-tap instructions above the message box. They only fill the box; the user still sends. */
+enum class QuickAction(val label: String) {
+    SUMMARIZE("Ringkas"),
+    TRANSLATE("Terjemahkan"),
+    FIX("Perbaiki tulisan"),
+    DESCRIBE_PHOTO("Jelaskan foto"),
+}
+
+/** Photos are answered without chat history, so only what makes sense for a photo is offered. */
+fun quickActions(hasPhotos: Boolean): List<QuickAction> =
+    if (hasPhotos) {
+        listOf(QuickAction.DESCRIBE_PHOTO, QuickAction.SUMMARIZE, QuickAction.TRANSLATE)
+    } else {
+        listOf(QuickAction.SUMMARIZE, QuickAction.TRANSLATE, QuickAction.FIX)
+    }
+
+private fun instruction(action: QuickAction, subject: String): String = when (action) {
+    QuickAction.SUMMARIZE -> "Ringkas $subject dalam poin-poin singkat"
+    QuickAction.TRANSLATE ->
+        "Terjemahkan $subject ke bahasa Inggris (bila sudah bahasa Inggris, terjemahkan ke bahasa Indonesia)"
+    QuickAction.FIX ->
+        "Perbaiki ejaan dan tata bahasa $subject tanpa mengubah maksudnya. Tulis hanya hasil perbaikannya"
+    QuickAction.DESCRIBE_PHOTO -> "Jelaskan $subject secara rinci"
+}
+
+private val subjects = listOf("teks berikut", "isi dokumen ini", "teks di foto ini", "foto ini")
+
+/** Every instruction a chip can write, so tapping another chip replaces it instead of stacking up. */
+private val allInstructions: List<String> =
+    QuickAction.entries.flatMap { action -> subjects.map { instruction(action, it) } }
+        .sortedByDescending { it.length }
+
+/**
+ * The message box after tapping [action]. Text already typed becomes what the instruction is about;
+ * with an empty box it is about the attached document or photo.
+ */
+fun applyQuickAction(action: QuickAction, draft: String, hasDocument: Boolean, hasPhotos: Boolean): String {
+    val own = stripInstruction(draft).trim()
+    if (own.isNotEmpty()) return instruction(action, "teks berikut") + ":\n\n" + own
+    val subject = when {
+        action == QuickAction.DESCRIBE_PHOTO -> "foto ini"
+        hasPhotos -> "teks di foto ini"
+        hasDocument -> "isi dokumen ini"
+        else -> return instruction(action, "teks berikut") + ":\n\n"
+    }
+    return instruction(action, subject) + "."
+}
+
+/** Removes an instruction a chip wrote earlier, keeping what the user typed. */
+fun stripInstruction(draft: String): String {
+    val found = allInstructions.firstOrNull { draft.startsWith(it) } ?: return draft
+    return draft.removePrefix(found).removePrefix(".").removePrefix(":").trimStart('\n', ' ')
+}

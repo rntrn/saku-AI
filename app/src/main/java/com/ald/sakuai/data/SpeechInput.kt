@@ -35,8 +35,12 @@ class SpeechInput @Inject constructor(@ApplicationContext private val context: C
 
     fun worksOnline(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
-    /** [allowOnline] sends the recording to the phone's speech service when on-device is missing. */
-    fun listen(language: String, allowOnline: Boolean): Flow<Heard> = callbackFlow {
+    /**
+     * [allowOnline] sends the recording to the phone's speech service when on-device is missing.
+     * [patient] asks the recognizer to wait for a longer pause before the sentence counts as finished;
+     * some phones ignore the request.
+     */
+    fun listen(language: String, allowOnline: Boolean, patient: Boolean = false): Flow<Heard> = callbackFlow {
         val offline = worksOffline()
         if (!offline && !allowOnline) {
             close(
@@ -84,6 +88,10 @@ class SpeechInput @Inject constructor(@ApplicationContext private val context: C
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        if (patient) {
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, PATIENT_SILENCE_MS)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, PATIENT_SILENCE_MS)
+        }
         recognizer.startListening(intent)
 
         awaitClose {
@@ -91,6 +99,11 @@ class SpeechInput @Inject constructor(@ApplicationContext private val context: C
             recognizer.destroy()
         }
     }.flowOn(Dispatchers.Main.immediate)
+
+    private companion object {
+        /** Long enough for a breath mid-sentence, short enough not to feel stuck. */
+        const val PATIENT_SILENCE_MS = 2000L
+    }
 
     /** Stops listening and keeps whatever was said so far. */
     private fun message(error: Int): Exception? = when (error) {
