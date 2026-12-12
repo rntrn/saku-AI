@@ -55,13 +55,34 @@ fun tidy(text: String): String = text
 fun documentBudget(contextSize: Int, answerTokens: Int): Int =
     ((contextSize - answerTokens - 256).coerceAtLeast(256) * 3.3).toInt()
 
-/** Cuts at a line break so a sentence is not left in half. */
+/**
+ * The file's whole text, flagged [Document.truncated] when it is too long for one pass with the
+ * model (the caller then reads it in stages — see `ChatViewModel.digestLongDocument` — instead of
+ * silently showing the model only the first part).
+ */
 fun fitDocument(name: String, text: String, budget: Int): Document {
     val clean = tidy(text)
     require(clean.isNotBlank()) { "File ini tidak berisi teks yang bisa dibaca." }
-    if (clean.length <= budget) return Document(name, clean, truncated = false)
-    val cut = clean.lastIndexOf('\n', budget).takeIf { it > budget / 2 } ?: budget
-    return Document(name, clean.take(cut).trimEnd(), truncated = true)
+    return Document(name, clean, truncated = clean.length > budget)
+}
+
+/** The first part of [text] that fits [budget], cut at a line break so a sentence is not left in half. */
+fun cutToFit(text: String, budget: Int): String {
+    if (text.length <= budget) return text
+    val cut = text.lastIndexOf('\n', budget).takeIf { it > budget / 2 } ?: budget
+    return text.take(cut).trimEnd()
+}
+
+/** [text] split into pieces that each fit [budget], cut at line breaks like [cutToFit]. */
+fun chunkText(text: String, budget: Int): List<String> {
+    val pieces = mutableListOf<String>()
+    var rest = text
+    while (rest.isNotEmpty()) {
+        val piece = cutToFit(rest, budget)
+        pieces += piece
+        rest = rest.removePrefix(piece).trimStart('\n')
+    }
+    return pieces
 }
 
 /** What the model is shown: the file first, then the question. */

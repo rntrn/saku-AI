@@ -3,6 +3,14 @@
 Bagian versi di sini dipakai `scripts/release.ps1` sebagai teks rilis GitHub, jadi setiap
 versi baru **wajib** punya bagian `## vX.Y.Z` sebelum dirilis.
 
+## v0.15.3
+
+- **File panjang (PDF dkk) dianalisa semua halaman, bukan cuma bagian awal**: sebelumnya file
+  yang lebih panjang dari batas sekali baca model cuma bagian awalnya yang dikirim ke model.
+  Sekarang file seperti itu dibaca bertahap: dipecah jadi beberapa bagian, tiap bagian diringkas
+  sendiri, lalu semua ringkasan digabung jadi satu analisa utuh. Lebih lambat untuk file tebal
+  (model jalan berkali-kali, ditandai "Membaca bagian X dari Y…"), tapi mencakup semua halaman.
+
 ## v0.15.2
 
 - **Model tidak lagi mengarang "hasil pencarian"**: instruksi sistem sekarang melarang model mengaku sudah mencari atau membuka internet, atau menyebut tanggal/skor/harga/jabatan terkini sebagai fakta pasti (sebelumnya bisa menjawab percaya diri padahal salah/ketinggalan zaman, karena memang tidak pernah benar-benar terhubung ke internet).

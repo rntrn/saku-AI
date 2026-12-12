@@ -23,14 +23,20 @@ import com.ald.sakuai.data.settings.SettingsRepository
 import com.ald.sakuai.device.DeviceStats
 import com.ald.sakuai.domain.ChatStore
 import com.ald.sakuai.domain.Document
+import com.ald.sakuai.domain.chunkText
+import com.ald.sakuai.domain.cutToFit
 import com.ald.sakuai.domain.documentBudget
 import com.ald.sakuai.domain.Heat
 import com.ald.sakuai.domain.heatOf
+import com.ald.sakuai.domain.ThinkSplitter
 import com.ald.sakuai.domain.model.ChatMessage
 import com.ald.sakuai.domain.model.ChatSummary
+import com.ald.sakuai.domain.model.Settings
 import com.ald.sakuai.domain.usecase.AnswerUpdate
 import com.ald.sakuai.domain.usecase.SendMessage
+import com.ald.sakuai.engine.ChatTurn
 import com.ald.sakuai.engine.CpuThreads
+import com.ald.sakuai.engine.GenerationEvent
 import com.ald.sakuai.engine.GenerationOptions
 import com.ald.sakuai.engine.LlmEngine
 import com.ald.sakuai.engine.ModelConfig
@@ -523,13 +529,20 @@ class ChatViewModel @Inject constructor(
                 check(photos.isEmpty() || engine.visionReady) {
                     "Model ini belum bisa membaca foto. Unduh bagian fotonya di layar Model."
                 }
+                // From here the model is actually doing work, so Stop should interrupt it, not just cancel loading.
+                generating = true
+                val budget = documentBudget(chosen.contextSize, ANSWER_TOKENS)
+                val effectiveDocument = if (document != null && document.truncated) {
+                    digestLongDocument(document, budget, chosen) { status ->
+                        _state.update { it.copy(streaming = Streaming(status = status)) }
+                    }
+                } else document
                 val reading = when (photos.size) {
                     0 -> "Membaca pertanyaan…"
                     1 -> "Membaca foto…"
                     else -> "Membaca ${photos.size} foto…"
                 }
                 _state.update { it.copy(streaming = Streaming(status = reading)) }
-                generating = true
                 var firstToken = 0L
                 var lastSample = 0L
                 var tokens = 0
@@ -542,7 +555,7 @@ class ChatViewModel @Inject constructor(
                     temperature = chosen.temperature,
                     heat = { heatOf(device.batteryCelsius(), chosen.heatLimit, device.thermalStatus()) },
                 )
-                sendMessage(chatId, text, options, document, photos.map(Photo::jpeg)).collect { update ->
+                sendMessage(chatId, text, options, effectiveDocument, photos.map(Photo::jpeg)).collect { update ->
                     when (update) {
                         is AnswerUpdate.Sent -> _state.update { it.copy(messages = it.messages + update.message) }
                         is AnswerUpdate.Reading -> _state.update {
@@ -646,10 +659,62 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    /**
+     * A document too long for one pass is read bit by bit: each piece is summarised on its own
+     * (so none of it is skipped), then the summaries are folded into one digest that does fit —
+     * which is used as the document for the real answer, in place of [document]'s full text.
+     */
+    private suspend fun digestLongDocument(
+        document: Document,
+        budget: Int,
+        chosen: Settings,
+        onProgress: (String) -> Unit,
+    ): Document {
+        val chunks = chunkText(document.text, (budget * 0.8).toInt().coerceAtLeast(500))
+        val summaryOptions = GenerationOptions(
+            maxTokens = CHUNK_SUMMARY_TOKENS,
+            temperature = chosen.temperature,
+            // A multi-minute job on many chunks is exactly when the phone has time to overheat.
+            heat = { heatOf(device.batteryCelsius(), chosen.heatLimit, device.thermalStatus()) },
+        )
+        val summaries = chunks.mapIndexed { index, chunk ->
+            val progress = "Membaca bagian ${index + 1} dari ${chunks.size}…"
+            onProgress(progress)
+            val prompt = "Ini bagian ${index + 1} dari ${chunks.size} isi file \"${document.name}\". " +
+                "Catat poin-poin faktanya saja secara ringkas dalam Bahasa Indonesia, tanpa basa-basi atau " +
+                "kesimpulan akhir (bagian lain akan digabung dengan ini nanti):\n\"\"\"\n$chunk\n\"\"\""
+            runTurn(prompt, summaryOptions) { status -> onProgress(if (status.isEmpty()) progress else "$progress $status") }
+        }
+        if (chunks.size > 1) onProgress("Menggabungkan ${chunks.size} bagian…")
+        val combined = summaries.mapIndexed { index, summary -> "Bagian ${index + 1}:\n$summary" }
+            .joinToString("\n\n")
+        // Still too big (very many chunks) is rare, but then it is the same partial-coverage the
+        // model would have had anyway — just of a far richer digest instead of raw early pages.
+        return Document(document.name, cutToFit(combined, budget), truncated = combined.length > budget)
+    }
+
+    /** One standalone question with no conversation history; used for the summary of each chunk. */
+    private suspend fun runTurn(text: String, options: GenerationOptions, onHeat: (String) -> Unit): String {
+        var splitter = ThinkSplitter("", "", thinking = false)
+        engine.generate(listOf(ChatTurn(fromUser = true, text = text)), options).collect { event ->
+            when (event) {
+                is GenerationEvent.PromptRead -> splitter = ThinkSplitter(event.thinkStart, event.thinkEnd, event.startsThinking)
+                is GenerationEvent.Token -> splitter.append(event.text)
+                is GenerationEvent.HeatChanged ->
+                    onHeat(if (event.heat == Heat.HOT) "· jeda, HP terlalu panas" else "")
+                else -> {}
+            }
+        }
+        splitter.finish()
+        return splitter.answer
+    }
+
     private companion object {
         /** Short answers are mostly warm-up, so they do not count as a measurement. */
         const val MEASURE_AFTER = 24
         const val ANSWER_TOKENS = 1024
+        /** Short, since many of these are written per document and only their points matter. */
+        const val CHUNK_SUMMARY_TOKENS = 400
         const val SPEECH_START_TIMEOUT_MS = 5000
         /** Times the mic reopens on its own in voice mode when nothing was heard. */
         const val SILENT_RETRIES = 2

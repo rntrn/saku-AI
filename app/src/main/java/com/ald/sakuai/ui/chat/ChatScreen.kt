@@ -818,7 +818,7 @@ private fun InputBar(
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text(document.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${document.words} kata" + if (document.truncated) " \u00b7 hanya bagian awal yang muat" else "",
+                        "${document.words} kata" + if (document.truncated) " \u00b7 panjang, akan dibaca bertahap" else "",
                         color = if (document.truncated) Saku.Amber else Saku.TextMuted, fontSize = 11.sp,
                     )
                 }

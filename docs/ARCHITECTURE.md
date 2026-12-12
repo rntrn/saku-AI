@@ -265,12 +265,25 @@ sequenceDiagram
 
 ## Membaca file
 
-- Teks diambil di `DocumentReader`: PDFBox untuk PDF, zip + XML untuk .docx, apa adanya untuk teks.
-- Pemotongan dan penyusunan prompt ada di `domain/DocumentText.kt`, jadi bisa diuji tanpa HP.
+- Teks diambil di `DocumentReader`: PDFBox untuk PDF (semua halaman, bukan cuma yang pertama),
+  zip + XML untuk .docx, apa adanya untuk teks.
+- Penyusunan prompt ada di `domain/DocumentText.kt`, jadi bisa diuji tanpa HP.
 - Isi file disimpan di kolom `attachment` pada tabel pesan, terpisah dari apa yang diketik pengguna,
   sehingga gelembung chat tetap pendek tetapi model masih melihat dokumennya pada pertanyaan lanjutan.
 - Jatah ≈ 3,3 karakter per token, menyisakan ruang untuk jawaban.
 - Batas 20 MB, karena file raksasa menghabiskan memori jauh sebelum model sempat membacanya.
+- **File yang lebih panjang dari jatah itu tidak dipotong lagi** (`fitDocument` menyimpan teks
+  penuh, cuma menandai `truncated` kalau tidak muat sekali baca) — `ChatViewModel.onRunButton`
+  melihat tanda itu dan membacanya bertahap lewat `digestLongDocument`: `chunkText`
+  (`DocumentText.kt`, fungsi murni) memecah teks jadi beberapa bagian yang muat, tiap bagian
+  diringkas sendiri lewat satu panggilan model berdiri sendiri (`runTurn`, tanpa riwayat chat —
+  supaya konteksnya tidak ikut membengkak tiap bagian), lalu semua ringkasan digabung jadi satu
+  rangkuman yang muat dan dipakai sebagai "isi file" untuk pertanyaan yang sebenarnya. Pertanyaan
+  lanjutan di chat yang sama melihat rangkuman gabungan ini (bukan potongan awal mentah), jadi
+  tetap mencakup seluruh file. Konsekuensinya: lebih lambat, karena model jalan berkali-kali
+  (ditampilkan sebagai "Membaca bagian X dari Y…"); perlindungan panas (lihat "Panas dan
+  pengaturan") tetap berlaku di tiap bagian, karena ini bisa makan waktu beberapa menit untuk
+  file tebal.
 
 ## Mengenali HP
 

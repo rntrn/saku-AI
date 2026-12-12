@@ -11,14 +11,34 @@ import org.junit.Test
 
 class DocumentTextTest {
     @Test
-    fun longFileIsCutAtALineBreakAndSaysSo() {
+    fun longFileKeepsItsWholeTextButSaysItDoesNotFit() {
         val text = (1..200).joinToString("\n") { "Baris nomor $it dengan isi secukupnya." }
         val document = fitDocument("catatan.txt", text, budget = 500)
 
         assertTrue(document.truncated)
-        assertTrue(document.text.length <= 500)
+        // The whole file is kept: a long document is read in stages, not cut short.
+        assertEquals(text, document.text)
+    }
+
+    @Test
+    fun cutToFitStopsAtALineBreak() {
+        val text = (1..200).joinToString("\n") { "Baris nomor $it dengan isi secukupnya." }
+        val cut = cutToFit(text, 500)
+
+        assertTrue(cut.length <= 500)
         // Not cut in the middle of a line.
-        assertTrue(document.text.endsWith("."))
+        assertTrue(cut.endsWith("."))
+    }
+
+    @Test
+    fun chunkTextCoversTheWholeTextInPiecesThatFit() {
+        val text = (1..200).joinToString("\n") { "Baris nomor $it dengan isi secukupnya." }
+        val chunks = chunkText(text, 500)
+
+        assertTrue(chunks.size > 1)
+        assertTrue(chunks.all { it.length <= 500 })
+        // Nothing is lost or reordered between chunks.
+        assertEquals(text, chunks.joinToString("\n"))
     }
 
     @Test
