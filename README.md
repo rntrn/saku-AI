@@ -184,10 +184,25 @@ Menu **⋮** di kanan atas Chat → **Pengaturan & tema**.
 | Warna aksen | Ungu, Biru, Hijau, Jingga, atau Merah muda. |
 | Kunci aplikasi | Sidik jari, wajah, atau kunci layar HP sebelum Saku AI terbuka. |
 | Cadangan riwayat | Cadangkan semua chat ke file, atau pulihkan dari file. |
+| Baca halaman web | Nyalakan untuk menempelkan tautan atau mencari berita di Chat. |
 | Thread CPU | Otomatis memakai core cepat HP. Lebih banyak belum tentu lebih cepat. |
 | Panjang konteks | Seberapa banyak percakapan yang diingat. Lebih panjang memakai RAM lebih banyak. |
 | Gaya jawaban | Tepat untuk fakta dan kode, Kreatif untuk ide. |
 | Batas suhu | Di atas batas, menulis diperlambat; 2 derajat lagi, dijeda sampai HP dingin. |
+
+## Baca halaman web
+
+Menu **⋮** → **Baca halaman web**: tempel tautan artikel atau berita, langsung dibaca dan
+dilampirkan ke chat seperti file — tanya apa saja tentangnya, atau pakai aksi cepat **Ringkas**.
+Menu **⋮** → **Cari berita**: cari topik lewat Google News, pilih salah satu judul untuk dibaca.
+
+Mati secara baku karena ini satu-satunya bagian chat yang **tidak offline**: setiap kali dipakai,
+permintaan dikirim langsung dari HP ke situs itu (dan Google News untuk cari berita), jadi situs
+itu tahu HP Anda membukanya. Nyalakan di Pengaturan → **Baca halaman web**.
+
+Halaman yang baru tampil penuh setelah JavaScript berjalan (grafik saham langsung, kebanyakan
+toko belanja) tidak terbaca — Saku AI memberi tahu, bukan menebak isinya. Angka apa pun yang
+didapat lewat fitur ini sebaiknya tetap dicek ke sumber; ini bukan nasihat investasi.
 
 ## Memakai model
 
@@ -209,7 +224,8 @@ diperiksa dengan SHA-256). Chat berjalan offline.
 - [ ] **Fase 5** — Pengaturan, mode Think, proteksi panas, ikon *(kode selesai, menunggu uji di HP)*
 - [x] **Fase 10** — Jelaskan foto (diuji di HP), sampai 5 foto, jawaban ikut bahasa pertanyaan
 - [x] **Fase 11** — Tema gelap/terang + aksen, mode suara, cari riwayat, bagikan chat, widget *(v0.13.0, diuji di HP)*
-- [ ] **Fase 12** — Aksi cepat, status mode suara, sorot hasil cari, cadangan riwayat, kunci aplikasi *(kode selesai, menunggu build dan uji di HP)*
+- [x] **Fase 12** — Aksi cepat, status mode suara, sorot hasil cari, cadangan riwayat, kunci aplikasi *(v0.14.0, diuji di HP)*
+- [ ] **Fase 13** — Baca halaman web (tempel tautan, cari berita) *(v0.15.0, menunggu uji di HP)*
 
 Rinciannya di [docs/ROADMAP.md](docs/ROADMAP.md).
 

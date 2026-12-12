@@ -52,6 +52,9 @@ fun SakuAiNavHost(widgetLaunch: StateFlow<Long> = MutableStateFlow(0L)) {
     val chatHistory by chat.chatHistory.collectAsStateWithLifecycle()
     val historyQuery by chat.historyQuery.collectAsStateWithLifecycle()
     val historyMatches by chat.historyMatches.collectAsStateWithLifecycle()
+    val newsResults by chat.newsResults.collectAsStateWithLifecycle()
+    val newsSearching by chat.newsSearching.collectAsStateWithLifecycle()
+    val newsError by chat.newsError.collectAsStateWithLifecycle()
     // Files can be added or removed outside the app, and permission granted in Android settings.
     LifecycleResumeEffect(Unit) {
         models.refresh()
@@ -129,6 +132,13 @@ fun SakuAiNavHost(widgetLaunch: StateFlow<Long> = MutableStateFlow(0L)) {
                 onShareText = chat::shareText,
                 onSharePdf = chat::sharePdf,
                 onQuickAction = chat::quickAction,
+                onAttachUrl = chat::attachUrl,
+                onSearchNews = chat::searchNews,
+                onClearNewsResults = chat::clearNewsResults,
+                onOpenNewsItem = chat::openNewsItem,
+                newsResults = newsResults,
+                newsSearching = newsSearching,
+                newsError = newsError,
                 focusRequest = quickAsk,
             )
         }

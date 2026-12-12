@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -77,9 +78,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ald.sakuai.R
+import com.ald.sakuai.domain.NewsItem
 import com.ald.sakuai.domain.QuickAction
 import com.ald.sakuai.domain.Segment
 import com.ald.sakuai.domain.quickActions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -118,6 +124,13 @@ fun ChatScreen(
     onShareText: () -> Unit,
     onSharePdf: () -> Unit,
     onQuickAction: (QuickAction) -> Unit,
+    onAttachUrl: (String) -> Unit,
+    onSearchNews: (String) -> Unit,
+    onClearNewsResults: () -> Unit,
+    onOpenNewsItem: (NewsItem) -> Unit,
+    newsResults: List<NewsItem>? = null,
+    newsSearching: Boolean = false,
+    newsError: String? = null,
     /** Changes when the home-screen widget opened the app: the input then gets the keyboard. */
     focusRequest: Long = 0L,
 ) {
@@ -139,6 +152,8 @@ fun ChatScreen(
         if (state.voiceMode || hasPermission) onVoiceMode() else voicePermission.launch(Manifest.permission.RECORD_AUDIO)
     }
     var menu by remember { mutableStateOf(false) }
+    var urlDialog by remember { mutableStateOf(false) }
+    var newsDialog by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -178,6 +193,20 @@ fun ChatScreen(
                         enabled = hasChat && !state.exporting,
                         onClick = { menu = false; onSharePdf() },
                     )
+                    if (state.webBrowsingEnabled) {
+                        DropdownMenuItem(
+                            text = { Text("Baca halaman web") },
+                            leadingIcon = { MenuIcon(R.drawable.ic_web) },
+                            enabled = !state.reading && !state.running,
+                            onClick = { menu = false; urlDialog = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Cari berita") },
+                            leadingIcon = { MenuIcon(R.drawable.ic_web) },
+                            enabled = !state.reading && !state.running,
+                            onClick = { menu = false; newsDialog = true },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Pengaturan & tema") },
                         leadingIcon = { MenuIcon(R.drawable.ic_tune) },
@@ -220,6 +249,111 @@ fun ChatScreen(
             InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onAttachPhotos, onRemovePhoto, onMic, onRun, focusRequest)
         }
     }
+
+    if (urlDialog) {
+        UrlDialog(onDismiss = { urlDialog = false }, onConfirm = { url -> urlDialog = false; onAttachUrl(url) })
+    }
+    if (newsDialog) {
+        NewsSearchDialog(
+            results = newsResults, searching = newsSearching, error = newsError,
+            onSearch = onSearchNews,
+            onDismiss = { newsDialog = false; onClearNewsResults() },
+            onOpen = { item -> newsDialog = false; onClearNewsResults(); onOpenNewsItem(item) },
+        )
+    }
+}
+
+/** Reads a page the user types a link to; only https:// is accepted. */
+@Composable
+private fun UrlDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var url by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Baca halaman web") },
+        text = {
+            Column {
+                Text(
+                    "Tempel tautan artikel atau halaman berita. Permintaan dikirim langsung ke situs itu.",
+                    color = Saku.TextMuted, fontSize = 13.sp,
+                )
+                UrlField(url, onValueChange = { url = it })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(url.trim()) }, enabled = url.isNotBlank()) { Text("Baca") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
+}
+
+@Composable
+private fun UrlField(value: String, onValueChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape).background(Saku.Tile)
+            .padding(horizontal = 12.dp, vertical = 10.dp).semantics { contentDescription = "Tautan" },
+        textStyle = TextStyle(color = Saku.Text, fontSize = 14.sp),
+        cursorBrush = SolidColor(Saku.Cyan),
+        singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
+        decorationBox = { field ->
+            if (value.isEmpty()) Text("https://…", color = Saku.TextFaint, fontSize = 14.sp)
+            field()
+        },
+    )
+}
+
+/** Searches news by topic, then opens the chosen headline the same way a pasted link would. */
+@Composable
+private fun NewsSearchDialog(
+    results: List<NewsItem>?,
+    searching: Boolean,
+    error: String?,
+    onSearch: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onOpen: (NewsItem) -> Unit,
+) {
+    var topic by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Cari berita") },
+        text = {
+            Column {
+                Text(
+                    "Cari lewat Google News. Memilih berita akan membuka halamannya untuk dibaca model.",
+                    color = Saku.TextMuted, fontSize = 13.sp,
+                )
+                UrlField(topic, onValueChange = { topic = it })
+                when {
+                    searching -> Box(Modifier.padding(top = 14.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Saku.Violet, strokeWidth = 2.dp)
+                    }
+                    error != null -> Text(error, Modifier.padding(top = 10.dp), color = Saku.Coral, fontSize = 13.sp)
+                    results != null && results.isEmpty() -> Text(
+                        "Tidak ada berita yang ditemukan.", Modifier.padding(top = 10.dp), color = Saku.TextMuted, fontSize = 13.sp,
+                    )
+                    results != null -> LazyColumn(Modifier.padding(top = 10.dp).heightIn(max = 280.dp)) {
+                        items(results, key = { it.link }) { item ->
+                            Column(
+                                Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(item) }.padding(vertical = 10.dp),
+                            ) {
+                                Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (item.source.isNotEmpty()) {
+                                    Text(item.source, Modifier.padding(top = 2.dp), color = Saku.TextMuted, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSearch(topic.trim()) }, enabled = topic.isNotBlank() && !searching) { Text("Cari") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
+    )
 }
 
 @Composable

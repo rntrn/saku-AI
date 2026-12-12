@@ -3,6 +3,13 @@
 Bagian versi di sini dipakai `scripts/release.ps1` sebagai teks rilis GitHub, jadi setiap
 versi baru **wajib** punya bagian `## vX.Y.Z` sebelum dirilis.
 
+## v0.15.0
+
+- **Baca halaman web**: tempel tautan artikel, dibaca dan dilampirkan ke chat seperti file (Pengaturan → Baca halaman web, mati secara baku).
+- **Cari berita**: cari topik lewat Google News, pilih judul untuk dibaca dan dilampirkan.
+- Keduanya memakai aksi cepat **Ringkas** yang sudah ada. Halaman yang perlu JavaScript (grafik saham langsung, toko belanja) ditandai tidak terbaca, bukan ditebak.
+- Setiap pemakaian mengirim permintaan langsung dari HP ke situs itu (dan Google News untuk cari berita) — satu-satunya bagian chat yang tidak offline, dan harus dinyalakan sendiri dulu.
+
 ## v0.14.0
 
 - **Aksi cepat** di atas kolom ketik: Ringkas, Terjemahkan, Perbaiki tulisan, Jelaskan foto. Mengisi kolom ketik; Anda tetap yang mengirim.

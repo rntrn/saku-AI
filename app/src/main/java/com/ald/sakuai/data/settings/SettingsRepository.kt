@@ -27,6 +27,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             .putString("theme", settings.theme.name)
             .putString("accent", settings.accent.name)
             .putBoolean("appLock", settings.appLock)
+            .putBoolean("webBrowsing", settings.webBrowsing)
             .apply()
         _settings.value = settings
     }
@@ -43,6 +44,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             theme = ThemeMode.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: default.theme,
             accent = Accent.entries.firstOrNull { it.name == preferences.getString("accent", null) } ?: default.accent,
             appLock = preferences.getBoolean("appLock", default.appLock),
+            webBrowsing = preferences.getBoolean("webBrowsing", default.webBrowsing),
         )
     }
 }

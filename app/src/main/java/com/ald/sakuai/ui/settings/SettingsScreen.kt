@@ -121,6 +121,15 @@ fun SettingsScreen(
         ) { onChange(settings.copy(readAloud = it)) }
 
         Choices(
+            "Baca halaman web",
+            "Nyalakan hanya bila Anda mau menempelkan tautan atau mencari berita di Chat. " +
+                "Saat dipakai, permintaan dikirim langsung dari HP ke situs itu (dan Google News untuk cari berita), " +
+                "jadi situs itu tahu HP Anda membukanya — berbeda dari chat yang selalu offline.",
+            listOf(false to "Mati", true to "Nyala"),
+            settings.webBrowsing,
+        ) { onChange(settings.copy(webBrowsing = it)) }
+
+        Choices(
             "Izinkan suara online",
             "Nyalakan hanya bila HP tidak bisa mengenali suara tanpa internet " +
                 "(lihat label di tombol mikrofon Chat). Rekaman lalu dikirim ke layanan suara HP, bukan ke Saku AI.",
