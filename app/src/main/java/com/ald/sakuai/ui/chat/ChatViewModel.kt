@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ald.sakuai.data.ChatExporter
 import com.ald.sakuai.data.chat.ChatBackup
+import com.ald.sakuai.data.WebReader
+import com.ald.sakuai.domain.NewsItem
 import com.ald.sakuai.domain.QuickAction
 import com.ald.sakuai.domain.applyQuickAction
 import com.ald.sakuai.data.model.CatalogRepository
@@ -74,6 +76,8 @@ data class ChatState(
     val voiceMode: Boolean = false,
     /** A PDF is being written. */
     val exporting: Boolean = false,
+    /** Fetching a web page or news search is on in Pengaturan. */
+    val webBrowsingEnabled: Boolean = false,
     val speechOfflineOnly: Boolean = true,
     /** Null when no model file has been chosen yet. */
     val modelName: String? = null,
@@ -104,6 +108,7 @@ class ChatViewModel @Inject constructor(
     private val speaker: Speaker,
     private val exporter: ChatExporter,
     private val backup: ChatBackup,
+    private val webReader: WebReader,
 ) : ViewModel() {
 
     private var listenJob: Job? = null
@@ -294,9 +299,64 @@ class ChatViewModel @Inject constructor(
                 stats = withDevice(it.stats),
                 readAloud = chosen.readAloud,
                 speechOfflineOnly = !chosen.onlineSpeech,
+                webBrowsingEnabled = chosen.webBrowsing,
             )
         }
     }
+
+    /** Fetches a page's text and attaches it like a file, so the model can be asked about it. */
+    fun attachUrl(url: String) {
+        if (_state.value.reading || _state.value.running) return
+        _state.update { it.copy(reading = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val budget = documentBudget(settings.settings.value.contextSize, ANSWER_TOKENS)
+                val document = webReader.readArticle(url, budget)
+                _state.update { it.copy(document = document, photos = emptyList()) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = e.message ?: "Halaman tidak bisa dibaca.") }
+            } finally {
+                _state.update { it.copy(reading = false) }
+            }
+        }
+    }
+
+    /** What a news search found, or null before any search; [newsSearching] while one is in flight. */
+    private val _newsResults = MutableStateFlow<List<NewsItem>?>(null)
+    val newsResults = _newsResults.asStateFlow()
+    private val _newsSearching = MutableStateFlow(false)
+    val newsSearching = _newsSearching.asStateFlow()
+    private val _newsError = MutableStateFlow<String?>(null)
+    val newsError = _newsError.asStateFlow()
+    private var newsJob: Job? = null
+
+    fun searchNews(topic: String) {
+        newsJob?.cancel()
+        _newsError.value = null
+        _newsSearching.value = true
+        newsJob = viewModelScope.launch {
+            try {
+                _newsResults.value = webReader.searchNews(topic)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _newsError.value = e.message ?: "Pencarian gagal."
+            } finally {
+                _newsSearching.value = false
+            }
+        }
+    }
+
+    fun clearNewsResults() {
+        newsJob?.cancel()
+        _newsResults.value = null
+        _newsError.value = null
+    }
+
+    /** Fetches the chosen headline's page, same as pasting its link. */
+    fun openNewsItem(item: NewsItem) = attachUrl(item.link)
 
     fun toggleListening() {
         if (listenJob?.isActive == true) {

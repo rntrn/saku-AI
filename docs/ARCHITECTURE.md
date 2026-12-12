@@ -153,6 +153,25 @@ sequenceDiagram
 - Tema ikut lokasi (GPS) dan pemilih warna bebas sengaja tidak dibuat: yang pertama butuh izin
   lokasi, yang kedua bisa menghasilkan warna yang tidak terbaca di salah satu tema.
 
+## Baca halaman web
+
+- `WebReader` (data, `@Singleton`) adalah satu-satunya tempat chat memanggil internet selain
+  unduh model. Hanya `https://`; HTTP dengan batas ukuran (8 MB) dan timeout 12 detik, bukan
+  dengan OkHttp baru supaya dependensi tetap kecil.
+- Ekstraksi teks (`WebArticle.kt`, pakai Jsoup) dan parsing RSS (`NewsFeed.kt`, pakai
+  `javax.xml.parsers` bawaan JDK, bisa dites tanpa Robolectric) adalah fungsi murni; `WebReader`
+  cuma mengambil byte-nya lalu memanggil keduanya.
+- Halaman dirapikan lewat `fitArticle` yang memakai `fitDocument` yang sama dengan file biasa:
+  hasilnya `Document`, jadi langsung lewat jalur lampiran yang sudah ada (`ChatState.document`,
+  budget konteks, aksi cepat Ringkas) tanpa kode baru di `SendMessage`.
+- Halaman tanpa teks nyata (butuh JavaScript, seperti grafik saham langsung atau kebanyakan toko
+  belanja) melempar pesan yang jelas, bukan mengembalikan teks kosong yang membuat model mengarang.
+- Cari berita memakai RSS pencarian Google News (`googleNewsSearchUrl`), bukan menebak HTML hasil
+  pencarian: tidak butuh API key, dan tidak mudah diblokir seperti scraping halaman pencarian.
+- `Settings.webBrowsing` mati secara baku (sama seperti `onlineSpeech`): ini satu-satunya bagian
+  chat yang tidak offline, jadi harus dinyalakan sendiri. Scraping toko belanja (SPA, anti-bot,
+  sering melanggar ToS) dan nasihat beli/jual saham sengaja tidak dibuat.
+
 ## Kunci aplikasi
 
 - `Settings.appLock`; memakai `android.hardware.biometrics.BiometricPrompt` bawaan

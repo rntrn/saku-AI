@@ -14,6 +14,8 @@ data class Settings(
     val accent: Accent = Accent.VIOLET,
     /** Asks for the phone's fingerprint, face or screen lock before the app shows anything. */
     val appLock: Boolean = false,
+    /** Lets the chat fetch a web page or search news; off by default, since chat is otherwise offline. */
+    val webBrowsing: Boolean = false,
 )
 
 enum class ThemeMode(val label: String) {

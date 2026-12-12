@@ -18,8 +18,8 @@ android {
         applicationId = "com.ald.sakuai"
         minSdk = 31 // Build.SOC_MODEL
         targetSdk = 37
-        versionCode = 17
-        versionName = "0.14.0"
+        versionCode = 18
+        versionName = "0.15.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -80,6 +80,7 @@ dependencies {
     implementation(libs.hilt.viewmodel.compose)
     implementation(libs.serialization.json)
     implementation(libs.pdfbox)
+    implementation(libs.jsoup)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
