@@ -54,7 +54,8 @@ class WebReadingTest {
         val html = "<html><body><article>${"<p>$paragraph</p>".repeat(50)}</article></body></html>"
         val article = fitArticle(html, "https://contoh.id/panjang", budget = 200)
         assertTrue(article.truncated)
-        assertTrue(article.text.length <= 200)
+        // The whole article is kept (read in stages later), not cut to the budget here.
+        assertTrue(article.text.length > 200)
     }
 
     @Test
