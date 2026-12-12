@@ -8,6 +8,7 @@ import com.ald.sakuai.data.ChatExporter
 import com.ald.sakuai.data.chat.ChatBackup
 import com.ald.sakuai.data.WebReader
 import com.ald.sakuai.domain.NewsItem
+import com.ald.sakuai.domain.newsSearchTopic
 import com.ald.sakuai.domain.QuickAction
 import com.ald.sakuai.domain.applyQuickAction
 import com.ald.sakuai.data.model.CatalogRepository
@@ -78,6 +79,11 @@ data class ChatState(
     val exporting: Boolean = false,
     /** Fetching a web page or news search is on in Pengaturan. */
     val webBrowsingEnabled: Boolean = false,
+    /**
+     * Set once when the user's own typed message looked like a news search (e.g. "carikan berita
+     * pajak terkini"); the screen opens "Cari berita" with this topic, then clears it.
+     */
+    val autoNewsTopic: String? = null,
     val speechOfflineOnly: Boolean = true,
     /** Null when no model file has been chosen yet. */
     val modelName: String? = null,
@@ -358,6 +364,9 @@ class ChatViewModel @Inject constructor(
     /** Fetches the chosen headline's page, same as pasting its link. */
     fun openNewsItem(item: NewsItem) = attachUrl(item.link)
 
+    /** Marks an automatic news search as handled, so the dialog does not reopen on its own again. */
+    fun clearAutoNewsTopic() = _state.update { it.copy(autoNewsTopic = null) }
+
     fun toggleListening() {
         if (listenJob?.isActive == true) {
             listenJob?.cancel()
@@ -476,6 +485,21 @@ class ChatViewModel @Inject constructor(
         val text = _state.value.draft.trim()
         val document = _state.value.document
         val photos = _state.value.photos
+        // The model has no live data: a message shaped like "carikan berita X" is searched, not asked.
+        if (document == null && photos.isEmpty()) {
+            val topic = newsSearchTopic(text)
+            if (topic != null) {
+                if (settings.settings.value.webBrowsing) {
+                    _state.update { it.copy(draft = "", error = null, autoNewsTopic = topic) }
+                    searchNews(topic)
+                } else {
+                    _state.update {
+                        it.copy(error = "Saku AI tidak bisa mengambil berita langsung. Nyalakan \"Baca halaman web\" di Pengaturan, lalu coba lagi.")
+                    }
+                }
+                return
+            }
+        }
         val file = models.active()
         if ((text.isEmpty() && document == null && photos.isEmpty()) || file == null) return
         val think = _state.value.think

@@ -18,8 +18,8 @@ android {
         applicationId = "com.ald.sakuai"
         minSdk = 31 // Build.SOC_MODEL
         targetSdk = 37
-        versionCode = 18
-        versionName = "0.15.0"
+        versionCode = 19
+        versionName = "0.15.1"
 
         ndk {
             abiFilters += "arm64-v8a"

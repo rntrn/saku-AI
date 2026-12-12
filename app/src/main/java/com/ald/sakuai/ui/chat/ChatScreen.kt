@@ -72,6 +72,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,14 +86,15 @@ import com.ald.sakuai.domain.quickActions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.alpha
 import com.ald.sakuai.domain.plainMath
@@ -128,6 +130,7 @@ fun ChatScreen(
     onSearchNews: (String) -> Unit,
     onClearNewsResults: () -> Unit,
     onOpenNewsItem: (NewsItem) -> Unit,
+    onClearAutoNews: () -> Unit,
     newsResults: List<NewsItem>? = null,
     newsSearching: Boolean = false,
     newsError: String? = null,
@@ -154,6 +157,16 @@ fun ChatScreen(
     var menu by remember { mutableStateOf(false) }
     var urlDialog by remember { mutableStateOf(false) }
     var newsDialog by remember { mutableStateOf(false) }
+    var newsDialogTopic by remember { mutableStateOf("") }
+    // The user typed something like "carikan berita pajak terkini": open the dialog for them,
+    // already searching, instead of leaving them stuck with the model's "saya cuma tahu sampai 2024".
+    LaunchedEffect(state.autoNewsTopic) {
+        state.autoNewsTopic?.let { topic ->
+            newsDialogTopic = topic
+            newsDialog = true
+            onClearAutoNews()
+        }
+    }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -204,7 +217,7 @@ fun ChatScreen(
                             text = { Text("Cari berita") },
                             leadingIcon = { MenuIcon(R.drawable.ic_web) },
                             enabled = !state.reading && !state.running,
-                            onClick = { menu = false; newsDialog = true },
+                            onClick = { menu = false; newsDialogTopic = ""; newsDialog = true },
                         )
                     }
                     DropdownMenuItem(
@@ -245,7 +258,14 @@ fun ChatScreen(
             PrimaryButton("Pilih file model", onClick = onPickModel)
         } else {
             if (state.voiceMode) VoiceModeBar(state, onListen = onMic, onStop = onVoiceMode)
-            if (!state.running && !state.voiceMode) QuickActions(state.photos.isNotEmpty(), onQuickAction)
+            if (!state.running && !state.voiceMode) {
+                QuickActionsCarousel(
+                    hasPhotos = state.photos.isNotEmpty(),
+                    webBrowsingEnabled = state.webBrowsingEnabled,
+                    onAction = onQuickAction,
+                    onOpenNewsSearch = { newsDialogTopic = ""; newsDialog = true },
+                )
+            }
             InputBar(state, onDraft, onThink, onAttach, onRemoveDocument, onAttachPhotos, onRemovePhoto, onMic, onRun, focusRequest)
         }
     }
@@ -255,6 +275,7 @@ fun ChatScreen(
     }
     if (newsDialog) {
         NewsSearchDialog(
+            initialTopic = newsDialogTopic,
             results = newsResults, searching = newsSearching, error = newsError,
             onSearch = onSearchNews,
             onDismiss = { newsDialog = false; onClearNewsResults() },
@@ -308,6 +329,7 @@ private fun UrlField(value: String, onValueChange: (String) -> Unit) {
 /** Searches news by topic, then opens the chosen headline the same way a pasted link would. */
 @Composable
 private fun NewsSearchDialog(
+    initialTopic: String,
     results: List<NewsItem>?,
     searching: Boolean,
     error: String?,
@@ -315,7 +337,9 @@ private fun NewsSearchDialog(
     onDismiss: () -> Unit,
     onOpen: (NewsItem) -> Unit,
 ) {
-    var topic by rememberSaveable { mutableStateOf("") }
+    // An automatic open (from a typed "carikan berita …") already started its own search in the
+    // ViewModel; this just needs to show that topic, not ask for it again.
+    var topic by rememberSaveable(initialTopic) { mutableStateOf(initialTopic) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Cari berita") },
@@ -360,23 +384,58 @@ private fun NewsSearchDialog(
 private fun MenuIcon(icon: Int) =
     Icon(painterResource(icon), contentDescription = null, tint = Saku.TextMuted, modifier = Modifier.size(18.dp))
 
-/** Ready instructions above the message box; they fill it, the user still sends. */
+/**
+ * One ready instruction at a time, with arrows either side to cycle through the rest — a single
+ * row no wider or taller than one chip, instead of several fighting for space.
+ */
 @Composable
-private fun QuickActions(hasPhotos: Boolean, onAction: (QuickAction) -> Unit) {
+private fun QuickActionsCarousel(
+    hasPhotos: Boolean,
+    webBrowsingEnabled: Boolean,
+    onAction: (QuickAction) -> Unit,
+    onOpenNewsSearch: () -> Unit,
+) {
+    data class Item(val label: String, val onClick: () -> Unit)
+    val items = remember(hasPhotos, webBrowsingEnabled) {
+        quickActions(hasPhotos).map { action -> Item(action.label) { onAction(action) } } +
+            if (webBrowsingEnabled) listOf(Item("Cari berita terkini", onOpenNewsSearch)) else emptyList()
+    }
+    if (items.isEmpty()) return
+    var index by rememberSaveable(items.size) { mutableIntStateOf(0) }
+    val at = index.coerceIn(0, items.size - 1)
+    val item = items[at]
+    val shape = RoundedCornerShape(12.dp)
     Row(
-        Modifier.padding(top = 10.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        quickActions(hasPhotos).forEach { action ->
-            val shape = RoundedCornerShape(12.dp)
-            Text(
-                action.label,
-                Modifier.clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape)
-                    .clickable(role = Role.Button) { onAction(action) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                color = Saku.TextSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-            )
+        if (items.size > 1) {
+            CarouselArrow(R.drawable.ic_back, "Aksi sebelumnya") { index = (at - 1 + items.size) % items.size }
         }
+        Text(
+            item.label,
+            Modifier.weight(1f).clip(shape).background(Saku.Card).border(1.dp, Saku.Line, shape)
+                .clickable(role = Role.Button, onClick = item.onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            color = Saku.TextSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+        )
+        if (items.size > 1) {
+            CarouselArrow(R.drawable.ic_back, "Aksi berikutnya", flip = true) { index = (at + 1) % items.size }
+        }
+    }
+}
+
+@Composable
+private fun CarouselArrow(icon: Int, label: String, flip: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.size(32.dp).clip(CircleShape).background(Saku.Tile)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(icon), label, tint = Saku.TextSoft,
+            modifier = Modifier.size(16.dp).let { if (flip) it.rotate(180f) else it },
+        )
     }
 }
 
@@ -588,6 +647,29 @@ private fun parseInline(text: String): AnnotatedString = buildAnnotatedString {
                     i = end + 2
                 }
             }
+            // A single star reads as italic *only* with no space just inside either marker
+            // (CommonMark's own rule): "*catatan*" is italic, "3 * 5" stays as typed multiplication.
+            text[i] == '*' -> {
+                val opens = i + 1 < text.length && !text[i + 1].isWhitespace()
+                var end = -1
+                if (opens) {
+                    var j = i + 1
+                    while (j < text.length) {
+                        if (text[j] == '*' && !text.startsWith("**", j) && !text[j - 1].isWhitespace()) {
+                            end = j
+                            break
+                        }
+                        j++
+                    }
+                }
+                if (end == -1) {
+                    append("*")
+                    i += 1
+                } else {
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(text.substring(i + 1, end)) }
+                    i = end + 1
+                }
+            }
             text[i] == '`' -> {
                 val end = text.indexOf('`', i + 1)
                 if (end == -1) {
@@ -602,8 +684,9 @@ private fun parseInline(text: String): AnnotatedString = buildAnnotatedString {
             }
             else -> {
                 val boldAt = text.indexOf("**", i)
+                val italicAt = text.indexOf('*', i)
                 val codeAt = text.indexOf('`', i)
-                val next = listOf(boldAt, codeAt).filter { it >= 0 }.minOrNull() ?: text.length
+                val next = listOf(boldAt, italicAt, codeAt).filter { it >= 0 }.minOrNull() ?: text.length
                 append(text.substring(i, next))
                 i = next
             }

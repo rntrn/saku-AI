@@ -136,6 +136,7 @@ fun SakuAiNavHost(widgetLaunch: StateFlow<Long> = MutableStateFlow(0L)) {
                 onSearchNews = chat::searchNews,
                 onClearNewsResults = chat::clearNewsResults,
                 onOpenNewsItem = chat::openNewsItem,
+                onClearAutoNews = chat::clearAutoNewsTopic,
                 newsResults = newsResults,
                 newsSearching = newsSearching,
                 newsError = newsError,

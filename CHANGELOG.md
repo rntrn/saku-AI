@@ -3,6 +3,13 @@
 Bagian versi di sini dipakai `scripts/release.ps1` sebagai teks rilis GitHub, jadi setiap
 versi baru **wajib** punya bagian `## vX.Y.Z` sebelum dirilis.
 
+## v0.15.1
+
+- **Format jawaban**: `*miring*` (bintang satu) sekarang dirapikan jadi teks miring, bukan tampil apa adanya; `3 * 5` tetap apa adanya karena dikelilingi spasi.
+- **Aksi cepat dirombak**: satu tombol kelihatan setiap saat, digeser lewat panah kiri/kanan untuk pilihan lain — bukan baris chip yang makan tempat.
+- **Cari berita otomatis**: pesan seperti "carikan berita pajak terkini" atau "cari berita tentang Lionel Messi" langsung membuka Cari berita, bukan dijawab model dari ingatannya sendiri yang mentok di masa lalu. Kalau "Baca halaman web" masih mati, muncul penjelasan singkat cara menyalakannya.
+- "Cari berita terkini" ikut jadi salah satu aksi cepat saat "Baca halaman web" menyala.
+
 ## v0.15.0
 
 - **Baca halaman web**: tempel tautan artikel, dibaca dan dilampirkan ke chat seperti file (Pengaturan → Baca halaman web, mati secara baku).

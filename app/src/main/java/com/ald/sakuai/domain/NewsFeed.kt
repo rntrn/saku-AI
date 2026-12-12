@@ -40,3 +40,16 @@ fun parseRssItems(xml: String): List<NewsItem> {
 
 private fun Element.text(tag: String): String =
     getElementsByTagName(tag).item(0)?.textContent?.trim().orEmpty()
+
+/**
+ * The topic of a message that is really a request to search the news (e.g. "carikan berita pajak
+ * terkini" or "cari berita tentang Lionel Messi"), or null for an ordinary question. The model has
+ * no live data, so a message shaped like this is answered by searching instead of asking it.
+ */
+private val newsRequest = Regex(
+    """^\s*cari(?:kan|in)?\s+(?:berita|kabar)\s*(?:tentang\s+)?(.+?)\s*[.!?]*$""",
+    RegexOption.IGNORE_CASE,
+)
+
+fun newsSearchTopic(text: String): String? =
+    newsRequest.matchEntire(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }

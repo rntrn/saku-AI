@@ -2,6 +2,7 @@ package com.ald.sakuai.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -91,5 +92,21 @@ class WebReadingTest {
     @Test
     fun rssWithNoItemsIsAnEmptyListNotAnError() {
         assertTrue(parseRssItems("<rss><channel></channel></rss>").isEmpty())
+    }
+
+    @Test
+    fun newsSearchTopicIsFoundInAFewPhrasings() {
+        assertEquals("pajak terkini", newsSearchTopic("carikan berita pajak terkini"))
+        assertEquals("Lionel Messi", newsSearchTopic("carikan berita tentang Lionel Messi"))
+        assertEquals("gempa hari ini", newsSearchTopic("cari berita gempa hari ini"))
+        assertEquals("ekonomi", newsSearchTopic("CARI KABAR TENTANG ekonomi"))
+        assertEquals("harga emas", newsSearchTopic("cariin berita harga emas?"))
+    }
+
+    @Test
+    fun anOrdinaryQuestionIsNotTakenAsANewsSearch() {
+        assertNull(newsSearchTopic("apa kabar hari ini"))
+        assertNull(newsSearchTopic("ringkas berita yang baru saja saya baca"))
+        assertNull(newsSearchTopic(""))
     }
 }
