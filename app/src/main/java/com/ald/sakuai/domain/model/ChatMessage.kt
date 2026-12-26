@@ -19,4 +19,5 @@ data class ChatSummary(
     val previewAttachment: String,
     val updatedAt: Long,
     val messageCount: Int,
+    val favorite: Boolean = false,
 )

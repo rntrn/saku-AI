@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,14 +61,17 @@ fun ChatHistoryScreen(
     onBack: () -> Unit,
     onOpen: (Long) -> Unit,
     onDelete: (Long) -> Unit,
+    onToggleFavorite: (Long) -> Unit,
 ) {
     var toDelete by remember { mutableStateOf<ChatSummary?>(null) }
     var range by rememberSaveable { mutableStateOf(HistoryRange.ALL) }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val now = remember { System.currentTimeMillis() }
     val searching = query.isNotBlank() && matches != null
     val shown = chats
         .filter { !searching || it.chatId in matches.orEmpty() }
         .filter { range.includes(it.updatedAt, now) }
+        .filter { !favoritesOnly || it.favorite }
 
     ScreenScaffold {
         TopBar("", R.drawable.ic_back, onBack)
@@ -79,10 +85,13 @@ fun ChatHistoryScreen(
                 HistoryRange.entries.forEach { option ->
                     ChoiceChip(option.label, option == range, Modifier.weight(1f)) { range = option }
                 }
+                ChoiceChip("⭐ Favorit", favoritesOnly, Modifier.weight(1f)) { favoritesOnly = !favoritesOnly }
             }
         }
         if (chats.isNotEmpty() && shown.isEmpty()) {
             val why = when {
+                favoritesOnly && searching -> "Tidak ada chat favorit yang memuat “${query.trim()}”."
+                favoritesOnly -> "Belum ada chat yang dibintangi."
                 searching && range == HistoryRange.ALL -> "Tidak ada chat yang memuat “${query.trim()}”."
                 searching -> "Tidak ada chat ${range.label} terakhir yang memuat “${query.trim()}”."
                 else -> "Tidak ada chat dalam ${range.label} terakhir."
@@ -92,7 +101,11 @@ fun ChatHistoryScreen(
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             shown.forEach { chat ->
                 val found = if (searching) matches?.get(chat.chatId) else null
-                ChatRow(chat, found, query, onOpen = { onOpen(chat.chatId) }, onDelete = { toDelete = chat })
+                ChatRow(
+                    chat, found, query,
+                    onOpen = { onOpen(chat.chatId) }, onDelete = { toDelete = chat },
+                    onToggleFavorite = { onToggleFavorite(chat.chatId) },
+                )
             }
         }
     }
@@ -111,10 +124,23 @@ fun ChatHistoryScreen(
 }
 
 @Composable
-private fun ChatRow(chat: ChatSummary, found: String?, query: String, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun ChatRow(
+    chat: ChatSummary,
+    found: String?,
+    query: String,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
     SakuCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
+            Icon(
+                painterResource(if (chat.favorite) R.drawable.ic_star else R.drawable.ic_star_outline),
+                contentDescription = if (chat.favorite) "Hapus dari favorit" else "Bintangi chat ini",
+                tint = if (chat.favorite) Saku.Gold else Saku.TextFaint,
+                modifier = Modifier.size(20.dp).clickable(onClick = onToggleFavorite),
+            )
+            Column(Modifier.weight(1f).padding(start = 12.dp).clickable(onClick = onOpen)) {
                 val title = chat.preview.ifBlank { chat.previewAttachment.ifBlank { "Percakapan baru" } }
                 Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(

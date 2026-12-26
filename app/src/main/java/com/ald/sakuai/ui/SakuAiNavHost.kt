@@ -155,6 +155,7 @@ fun SakuAiNavHost(widgetLaunch: StateFlow<Long> = MutableStateFlow(0L)) {
                     nav.popBackStack()
                 },
                 onDelete = chat::deleteChat,
+                onToggleFavorite = chat::toggleFavorite,
             )
         }
         composable(Route.MODELS) {

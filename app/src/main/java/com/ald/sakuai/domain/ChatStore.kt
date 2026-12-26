@@ -17,6 +17,8 @@ interface ChatStore {
 
     suspend fun delete(chatId: Long)
 
+    suspend fun setFavorite(chatId: Long, favorite: Boolean)
+
     /**
      * Conversations with a message (question or answer) that contains [query], any letter case,
      * each with the text of its first such message.

@@ -6,12 +6,14 @@ enum class QuickAction(val label: String) {
     TRANSLATE("Terjemahkan"),
     FIX("Perbaiki tulisan"),
     DESCRIBE_PHOTO("Jelaskan foto"),
+    /** "Kamera translate": reads text in a photo (menu, sign, document) and translates it. */
+    TRANSLATE_PHOTO("Terjemahkan foto"),
 }
 
 /** Photos are answered without chat history, so only what makes sense for a photo is offered. */
 fun quickActions(hasPhotos: Boolean): List<QuickAction> =
     if (hasPhotos) {
-        listOf(QuickAction.DESCRIBE_PHOTO, QuickAction.SUMMARIZE, QuickAction.TRANSLATE)
+        listOf(QuickAction.DESCRIBE_PHOTO, QuickAction.TRANSLATE_PHOTO, QuickAction.SUMMARIZE)
     } else {
         listOf(QuickAction.SUMMARIZE, QuickAction.TRANSLATE, QuickAction.FIX)
     }
@@ -23,6 +25,8 @@ private fun instruction(action: QuickAction, subject: String): String = when (ac
     QuickAction.FIX ->
         "Perbaiki ejaan dan tata bahasa $subject tanpa mengubah maksudnya. Tulis hanya hasil perbaikannya"
     QuickAction.DESCRIBE_PHOTO -> "Jelaskan $subject secara rinci"
+    QuickAction.TRANSLATE_PHOTO ->
+        "Baca semua teks yang terlihat di $subject, lalu terjemahkan ke bahasa Indonesia (bila sudah bahasa Indonesia, terjemahkan ke bahasa Inggris). Tulis teks aslinya lalu terjemahannya"
 }
 
 private val subjects = listOf("teks berikut", "isi dokumen ini", "teks di foto ini", "foto ini")

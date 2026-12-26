@@ -300,6 +300,14 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    fun toggleFavorite(id: Long) {
+        viewModelScope.launch {
+            val favorite = _chatHistory.value.firstOrNull { it.chatId == id }?.favorite?.not() ?: true
+            store.setFavorite(id, favorite)
+            _chatHistory.update { list -> list.map { if (it.chatId == id) it.copy(favorite = favorite) else it } }
+        }
+    }
+
     /** Call when the screen appears: the model may have been changed elsewhere. */
     fun refresh() {
         val chosen = settings.settings.value

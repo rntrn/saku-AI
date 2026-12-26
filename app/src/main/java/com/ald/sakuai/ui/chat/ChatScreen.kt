@@ -561,6 +561,7 @@ private fun UserBubble(text: String, attachmentName: String = "") {
                 color = Color.White, fontSize = 15.sp, lineHeight = 21.sp,
             )
         }
+        CopyButton(text, Modifier.padding(top = 2.dp))
     }
 }
 
@@ -581,7 +582,31 @@ private fun AnswerBubble(text: String, reasoning: String, status: String? = null
                 }
             }
             status?.let { Text(it, Modifier.padding(top = 8.dp), color = Saku.TextFaint, fontSize = 12.sp) }
+            if (status == null && text.isNotBlank()) CopyButton(text, Modifier.padding(top = 6.dp))
         }
+    }
+}
+
+/** Copies a bubble's plain text to the clipboard, with a quiet "Disalin" flash instead of a toast. */
+@Composable
+private fun CopyButton(text: String, modifier: Modifier = Modifier) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var copied by remember { mutableStateOf(false) }
+    Row(
+        modifier.clickable(role = Role.Button) {
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Pesan Saku AI", text)))
+                copied = true
+                kotlinx.coroutines.delay(1200)
+                copied = false
+            }
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_copy), contentDescription = "Salin pesan", tint = Saku.TextFaint, modifier = Modifier.size(13.dp))
+        Text(if (copied) "Disalin" else "Salin", color = Saku.TextFaint, fontSize = 11.sp)
     }
 }
 
