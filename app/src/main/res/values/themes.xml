@@ -1,5 +1,5 @@
 <resources>
-    <color name="saku_background">#1D0B18</color>
+    <color name="saku_background">#121214</color>
     <style name="Theme.SakuAI" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/saku_background</item>
         <item name="android:windowSplashScreenBackground">@color/saku_background</item>

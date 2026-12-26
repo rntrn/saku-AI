@@ -3,6 +3,17 @@
 Bagian versi di sini dipakai `scripts/release.ps1` sebagai teks rilis GitHub, jadi setiap
 versi baru **wajib** punya bagian `## vX.Y.Z` sebelum dirilis.
 
+## v0.16.0
+
+- **Tema baru "Sakura"**: hitam, gradasi abu-abu, dan pink (gelap maupun terang), termasuk ikon aplikasi, widget, dan layar pembuka. Jadi warna bawaan; warna aksen lain tetap bisa dipilih.
+- **Salin pesan** lewat tombol di tiap gelembung chat.
+- **Bintangi percakapan** di riwayat, dengan filter Favorit.
+- **Terjemahkan foto**: baca teks di foto lalu terjemahkan.
+- **Jelaskan langkah** (mode belajar): soal dijawab dengan langkah penyelesaiannya.
+- **Bandingkan foto**: muncul saat 2 foto atau lebih dilampirkan.
+- **Pengingat dari chat**: ketik "ingatkan aku besok jam 8 soal rapat", muncul sebagai notifikasi. Waktunya perkiraan, butuh izin notifikasi, dan pengingat hilang bila HP dimulai ulang.
+- Layar sambutan baru dan nama perusahaan rntrn / PT Ruang Nalar Teknologi.
+
 ## v0.15.3
 
 - **File panjang (PDF dkk) dianalisa semua halaman, bukan cuma bagian awal**: sebelumnya file

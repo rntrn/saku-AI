@@ -23,7 +23,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Tanya Saku AI…"
-        android:textColor="#C9CDEB"
+        android:textColor="#DCDCE0"
         android:textSize="15sp" />
 
     <ImageView
@@ -33,5 +33,5 @@
         android:contentDescription="Tanya"
         android:padding="8dp"
         android:src="@drawable/ic_send"
-        android:tint="#0D1126" />
+        android:tint="#121214" />
 </LinearLayout>

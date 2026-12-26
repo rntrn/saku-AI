@@ -24,8 +24,8 @@ android {
         applicationId = "com.ald.sakuai"
         minSdk = 31 // Build.SOC_MODEL
         targetSdk = 37
-        versionCode = 21
-        versionName = "0.15.3"
+        versionCode = 22
+        versionName = "0.16.0"
         buildConfigField("boolean", "PLAY", "false")
 
         ndk {

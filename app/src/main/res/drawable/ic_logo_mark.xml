@@ -4,9 +4,9 @@
     <!-- The rntrn mark (from "Ruang Nalar" brand identity): an arch sheltering a single dot. -->
     <path
         android:pathData="M16,150V0M16,74A58,58 0,0,1 132,74V150"
-        android:strokeColor="#2E0F27"
+        android:strokeColor="#4A4A4F"
         android:strokeWidth="32"
         android:strokeLineCap="round"
         android:fillColor="#00000000" />
-    <path android:pathData="M74,127m-23,0a23,23 0,1,1 46,0a23,23 0,1,1 -46,0" android:fillColor="#6F9412" />
+    <path android:pathData="M74,127m-23,0a23,23 0,1,1 46,0a23,23 0,1,1 -46,0" android:fillColor="#E11D74" />
 </vector>

@@ -27,7 +27,7 @@ enum class ThemeMode(val label: String) {
 }
 
 enum class Accent(val label: String) {
-    VIOLET("Ungu"),
+    VIOLET("Sakura"),
     BLUE("Biru"),
     GREEN("Hijau"),
     ORANGE("Jingga"),

@@ -10,3 +10,5 @@ local.properties
 *.jks
 keys/
 dist/
+hs_err_pid*.log
+replay_pid*.log
