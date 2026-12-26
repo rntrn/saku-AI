@@ -5,9 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -41,11 +43,17 @@ fun WelcomeScreen(onStart: () -> Unit, onEngineTest: () -> Unit = {}) {
             TextButton(onClick = onEngineTest) { Text("Uji mesin AI (pengembangan)", fontSize = 12.sp) }
         },
     ) {
-        Image(
-            painterResource(R.drawable.logo_saku), contentDescription = "Logo Saku AI",
-            modifier = Modifier.padding(top = 56.dp).size(132.dp)
-                .shadow(24.dp, RoundedCornerShape(30.dp), ambientColor = Saku.Violet, spotColor = Saku.Violet),
-        )
+        Box(Modifier.padding(top = 56.dp), contentAlignment = Alignment.Center) {
+            Image(
+                painterResource(R.drawable.logo_saku), contentDescription = "Logo Saku AI",
+                modifier = Modifier.size(132.dp)
+                    .shadow(24.dp, RoundedCornerShape(30.dp), ambientColor = Saku.Violet, spotColor = Saku.Violet),
+            )
+            FloatingBadge(R.drawable.ic_offline, Saku.Cyan, Modifier.offset(x = (-118).dp, y = (-18).dp))
+            FloatingBadge(R.drawable.ic_mic, Saku.Coral, Modifier.offset(x = 112.dp, y = (-32).dp))
+            FloatingBadge(R.drawable.ic_web, Saku.Amber, Modifier.offset(x = (-128).dp, y = 96.dp))
+            FloatingBadge(R.drawable.ic_photo, Saku.Green, Modifier.offset(x = 118.dp, y = 90.dp))
+        }
         Text("SAKU AI", Modifier.padding(top = 28.dp), fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         Text("POCKET LLM", color = Saku.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp)
         Text(
@@ -58,6 +66,18 @@ fun WelcomeScreen(onStart: () -> Unit, onEngineTest: () -> Unit = {}) {
             Feature(R.drawable.ic_lock, Saku.Violet, "Privat", "Percakapan tersimpan hanya di HP Anda")
             Feature(R.drawable.ic_phone_fit, Saku.Coral, "Pas untuk HP Anda", "Model dipilih otomatis sesuai chip & RAM")
         }
+    }
+}
+
+@Composable
+private fun FloatingBadge(@DrawableRes icon: Int, tint: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier.size(52.dp).clip(shape).background(tint.copy(alpha = 0.16f))
+            .shadow(8.dp, shape, ambientColor = tint, spotColor = tint),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint)
     }
 }
 
