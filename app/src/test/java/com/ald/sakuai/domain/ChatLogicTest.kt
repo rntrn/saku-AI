@@ -26,6 +26,10 @@ private class MemoryStore : ChatStore {
         ChatSummary(chatId, messages.first().text, messages.first().attachmentName, 0L, messages.size)
     }
     override suspend fun delete(chatId: Long) { saved.removeAll { it.chatId == chatId } }
+    val favorites = mutableSetOf<Long>()
+    override suspend fun setFavorite(chatId: Long, favorite: Boolean) {
+        if (favorite) favorites.add(chatId) else favorites.remove(chatId)
+    }
     override suspend fun searchChats(query: String) =
         saved.filter { it.text.contains(query, ignoreCase = true) }.associate { it.chatId to it.text }
 }
