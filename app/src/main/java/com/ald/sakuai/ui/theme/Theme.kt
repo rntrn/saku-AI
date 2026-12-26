@@ -43,7 +43,7 @@ data class Palette(
 
 private fun accentColors(accent: Accent, dark: Boolean): Pair<Color, Color> = when (accent) {
     // main color (buttons, bubbles), then the readable tint used for accent text on cards
-    Accent.VIOLET -> Color(0xFF7C6CF2) to if (dark) Color(0xFFB7AEFF) else Color(0xFF5646D0)
+    Accent.VIOLET -> Color(0xFF6C5CE7) to if (dark) Color(0xFFB7AEFF) else Color(0xFF5B4BD6)
     Accent.BLUE -> Color(0xFF3D82F0) to if (dark) Color(0xFF9CC3FF) else Color(0xFF1C62CF)
     Accent.GREEN -> Color(0xFF1DA673) to if (dark) Color(0xFF7FE3B8) else Color(0xFF0B7F54)
     Accent.ORANGE -> Color(0xFFE8703F) to if (dark) Color(0xFFFFB899) else Color(0xFFB84C20)
@@ -75,17 +75,17 @@ fun paletteOf(dark: Boolean, accent: Accent): Palette {
     } else {
         Palette(
             dark = false,
-            background = Color(0xFFF5F6FB),
+            background = Color(0xFFF7F6FF),
             codeBackground = Color(0xFFE9EBF5),
             card = Color(0xFFFFFFFF),
             tile = Color(0xFFECEEF7),
-            line = Color(0xFFD8DBEB),
-            text = Color(0xFF141834),
+            line = Color(0xFFE6E3FA),
+            text = Color(0xFF1B1F4B),
             textSoft = Color(0xFF2D3254),
-            textMuted = Color(0xFF575D84),
+            textMuted = Color(0xFF5D6290),
             textFaint = Color(0xFF737A9F),
             codeText = Color(0xFF1C2040),
-            cyan = Color(0xFF0B82B0),
+            cyan = Color(0xFF0B86B5),
             accent = main,
             accentSoft = soft,
             coral = Color(0xFFD9582D),
