@@ -57,6 +57,7 @@ fun WelcomeScreen(onStart: () -> Unit, onEngineTest: () -> Unit = {}) {
         footer = {
             PrimaryButton("Mulai", onClick = onStart)
             Text("Gratis & open source · model dari Hugging Face", Modifier.padding(top = 14.dp), color = Saku.TextFaint, fontSize = 12.sp)
+            Text("Sebuah produk rntrn · PT Ruang Nalar Teknologi", Modifier.padding(top = 2.dp), color = Saku.TextFaint, fontSize = 12.sp)
             TextButton(onClick = onEngineTest) { Text("Uji mesin AI (pengembangan)", fontSize = 12.sp) }
         },
     ) {

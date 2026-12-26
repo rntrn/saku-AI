@@ -66,6 +66,10 @@ fun SettingsScreen(
                 "Saku AI ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 Modifier.padding(top = 10.dp), color = Saku.TextFaint, fontSize = 12.sp,
             )
+            Text(
+                "rntrn · PT Ruang Nalar Teknologi",
+                Modifier.padding(top = 2.dp), color = Saku.TextFaint, fontSize = 12.sp,
+            )
         },
     ) {
         TopBar("", R.drawable.ic_back, onBack)
