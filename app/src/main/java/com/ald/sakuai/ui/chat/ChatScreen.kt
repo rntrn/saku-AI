@@ -149,6 +149,15 @@ fun ChatScreen(
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onVoiceMode()
     }
+    // Asked once, quietly: without it a reminder set from chat (e.g. "ingatkan aku jam 8") can't notify.
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            if (!granted) notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     fun startVoiceMode() {
         val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
@@ -261,6 +270,7 @@ fun ChatScreen(
             if (!state.running && !state.voiceMode) {
                 QuickActionsCarousel(
                     hasPhotos = state.photos.isNotEmpty(),
+                    photoCount = state.photos.size,
                     webBrowsingEnabled = state.webBrowsingEnabled,
                     onAction = onQuickAction,
                     onOpenNewsSearch = { newsDialogTopic = ""; newsDialog = true },
@@ -391,13 +401,14 @@ private fun MenuIcon(icon: Int) =
 @Composable
 private fun QuickActionsCarousel(
     hasPhotos: Boolean,
+    photoCount: Int,
     webBrowsingEnabled: Boolean,
     onAction: (QuickAction) -> Unit,
     onOpenNewsSearch: () -> Unit,
 ) {
     data class Item(val label: String, val onClick: () -> Unit)
-    val items = remember(hasPhotos, webBrowsingEnabled) {
-        quickActions(hasPhotos).map { action -> Item(action.label) { onAction(action) } } +
+    val items = remember(hasPhotos, photoCount, webBrowsingEnabled) {
+        quickActions(hasPhotos, photoCount).map { action -> Item(action.label) { onAction(action) } } +
             if (webBrowsingEnabled) listOf(Item("Cari berita terkini", onOpenNewsSearch)) else emptyList()
     }
     if (items.isEmpty()) return

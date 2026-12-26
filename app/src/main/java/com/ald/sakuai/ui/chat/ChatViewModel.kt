@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.ald.sakuai.data.ChatExporter
 import com.ald.sakuai.data.chat.ChatBackup
 import com.ald.sakuai.data.WebReader
+import com.ald.sakuai.data.ReminderScheduler
+import com.ald.sakuai.domain.reminderFrom
 import com.ald.sakuai.domain.NewsItem
 import com.ald.sakuai.domain.newsSearchTopic
 import com.ald.sakuai.domain.QuickAction
@@ -121,6 +123,7 @@ class ChatViewModel @Inject constructor(
     private val exporter: ChatExporter,
     private val backup: ChatBackup,
     private val webReader: WebReader,
+    private val reminders: ReminderScheduler,
 ) : ViewModel() {
 
     private var listenJob: Job? = null
@@ -297,6 +300,15 @@ class ChatViewModel @Inject constructor(
                 chatId = maxChatId
                 _state.update { it.copy(messages = emptyList(), draft = "", document = null, photos = emptyList(), error = null) }
             }
+        }
+    }
+
+    /** A reply answered locally (no model call), e.g. a reminder confirmation. */
+    private fun saveLocalExchange(question: String, answer: String) {
+        viewModelScope.launch {
+            val saved = store.save(ChatMessage(chatId = chatId, fromUser = true, text = question))
+            val reply = store.save(ChatMessage(chatId = chatId, fromUser = false, text = answer))
+            _state.update { it.copy(messages = it.messages + saved + reply, draft = "", error = null) }
         }
     }
 
@@ -499,6 +511,16 @@ class ChatViewModel @Inject constructor(
         val text = _state.value.draft.trim()
         val document = _state.value.document
         val photos = _state.value.photos
+        // The model has no clock of its own: "ingatkan aku ..." schedules a notification, not a reply.
+        if (document == null && photos.isEmpty()) {
+            reminderFrom(text)?.let { reminder ->
+                reminders.schedule(reminder.triggerAt, reminder.label)
+                val at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, java.util.Locale.forLanguageTag("id-ID"))
+                    .format(java.util.Date(reminder.triggerAt))
+                saveLocalExchange(text, "Oke, saya ingatkan jam $at: ${reminder.label}.")
+                return
+            }
+        }
         // The model has no live data: a message shaped like "carikan berita X" is searched, not asked.
         if (document == null && photos.isEmpty()) {
             val previousQuestion = _state.value.messages.lastOrNull { it.fromUser }?.text

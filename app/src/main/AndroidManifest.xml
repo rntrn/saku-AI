@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <!-- Microphone for voice input; speech is recognised on-device when the phone supports it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Shows a reminder notification scheduled from chat, e.g. "ingatkan aku jam 8 soal rapat". -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:name=".SakuAiApp"
         android:allowBackup="false"
@@ -35,6 +37,8 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quick_ask_info" />
         </receiver>
+        <!-- Shows the notification when a reminder scheduled from chat is due. -->
+        <receiver android:name=".data.ReminderReceiver" android:exported="false" />
         <!-- Lets the phone's own camera app save a photo for "describe this photo"; no camera permission needed. -->
         <provider
             android:name="androidx.core.content.FileProvider"
