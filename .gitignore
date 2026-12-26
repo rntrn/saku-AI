@@ -6,4 +6,7 @@ build/
 local.properties
 *.apk
 *.gguf
+*.aab
+*.jks
+keys/
 dist/

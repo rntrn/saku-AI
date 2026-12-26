@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ald.sakuai.BuildConfig
 import com.ald.sakuai.domain.model.ModelInfo
 import com.ald.sakuai.ui.gb
 import com.ald.sakuai.ui.theme.Saku
@@ -60,6 +61,8 @@ fun DownloadCard(download: Download, onCancel: () -> Unit) {
 /** Offers to look in the Download folder, where a browser saves model files. */
 @Composable
 fun ScanDownloadsCard() {
+    // The Google Play build has no all-files access; "Tambah file lain" still works there.
+    if (BuildConfig.PLAY) return
     val context = LocalContext.current
     SakuCard {
         Text("Sudah punya model di folder Download?", fontSize = 14.sp, fontWeight = FontWeight.Bold)

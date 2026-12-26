@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,10 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
+
+// Upload key for Google Play, created by scripts/create-upload-key.ps1. Never committed.
+val uploadKey = rootProject.file("keys/upload.properties").takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 
 android {
     namespace = "com.ald.sakuai"
@@ -20,6 +26,7 @@ android {
         targetSdk = 37
         versionCode = 21
         versionName = "0.15.3"
+        buildConfigField("boolean", "PLAY", "false")
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -32,9 +39,24 @@ android {
         }
     }
 
+    signingConfigs {
+        if (uploadKey != null) create("upload") {
+            storeFile = rootProject.file(uploadKey.getProperty("storeFile"))
+            storePassword = uploadKey.getProperty("password")
+            keyAlias = uploadKey.getProperty("alias")
+            keyPassword = uploadKey.getProperty("password")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+        }
+        // Google Play variant: no all-files access, no uncensored model. See docs/PLAY-STORE.md.
+        create("play") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.findByName("upload")
+            buildConfigField("boolean", "PLAY", "true")
         }
     }
 

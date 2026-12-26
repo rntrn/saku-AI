@@ -2,7 +2,8 @@
 #                      .\build.ps1 testDebugUnitTest    (unit tests)
 param([string]$Task = "assembleDebug")
 $tools = if ($env:SAKUAI_TOOLS) { $env:SAKUAI_TOOLS } else { "D:\Android" }
-$env:JAVA_HOME = (Get-ChildItem "$tools\jdk" -Directory | Select-Object -First 1).FullName
+# Without D:\Android\jdk, Gradle uses JAVA_HOME or the java on PATH.
+if (Test-Path "$tools\jdk") { $env:JAVA_HOME = (Get-ChildItem "$tools\jdk" -Directory | Select-Object -First 1).FullName }
 $env:GRADLE_USER_HOME = "$tools\gradle-home"
 # Java on Windows fails with "Unable to establish loopback connection" on some temp paths.
 New-Item -ItemType Directory -Force "$tools\tmp" | Out-Null

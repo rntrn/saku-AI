@@ -239,6 +239,8 @@ Rinciannya di [docs/ROADMAP.md](docs/ROADMAP.md).
 | [Desain UI](docs/UI.md) | Layar, warna, tipografi |
 | [Peta jalan](docs/ROADMAP.md) | Fase, kriteria selesai, risiko |
 | [Benchmark](docs/BENCHMARK.md) | Hasil ukur di HP (belum ada) |
+| [Google Play](docs/PLAY-STORE.md) | Akun developer, varian Play, isi toko, unggah |
+| [Kebijakan privasi](docs/PRIVACY.md) | Data yang disimpan dan dikirim |
 | [Catatan rilis](CHANGELOG.md) | Isi tiap versi; dipakai sebagai teks rilis GitHub |
 
 ## Rilis (satu langkah)
