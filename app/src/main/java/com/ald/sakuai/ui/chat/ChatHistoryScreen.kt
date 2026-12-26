@@ -137,7 +137,7 @@ private fun ChatRow(
             Icon(
                 painterResource(if (chat.favorite) R.drawable.ic_star else R.drawable.ic_star_outline),
                 contentDescription = if (chat.favorite) "Hapus dari favorit" else "Bintangi chat ini",
-                tint = if (chat.favorite) Saku.Gold else Saku.TextFaint,
+                tint = if (chat.favorite) Saku.Lime else Saku.TextFaint,
                 modifier = Modifier.size(20.dp).clickable(onClick = onToggleFavorite),
             )
             Column(Modifier.weight(1f).padding(start = 12.dp).clickable(onClick = onOpen)) {

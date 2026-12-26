@@ -67,7 +67,7 @@ fun WelcomeScreen(onStart: () -> Unit, onEngineTest: () -> Unit = {}) {
             Image(
                 painterResource(R.drawable.ic_logo_mark), contentDescription = "Logo Saku AI",
                 modifier = Modifier.size(132.dp)
-                    .shadow(28.dp, RoundedCornerShape(34.dp), ambientColor = Saku.Gold, spotColor = Saku.Violet),
+                    .shadow(28.dp, RoundedCornerShape(34.dp), ambientColor = Saku.Lime, spotColor = Saku.Violet),
             )
             FloatingBadge(R.drawable.ic_offline, Saku.Cyan, Modifier.offset(x = (-118).dp, y = (-18).dp))
             FloatingBadge(R.drawable.ic_mic, Saku.Coral, Modifier.offset(x = 112.dp, y = (-32).dp))
@@ -78,7 +78,7 @@ fun WelcomeScreen(onStart: () -> Unit, onEngineTest: () -> Unit = {}) {
             Text("SAKU AI", Modifier.padding(top = 28.dp), fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         }
         Rise(stage >= 2) {
-            Text("POCKET LLM", color = Saku.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
+            Text("POCKET LLM", color = Saku.Lime, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
         }
         Rise(stage >= 3) {
             Text(
@@ -90,7 +90,7 @@ fun WelcomeScreen(onStart: () -> Unit, onEngineTest: () -> Unit = {}) {
         Column(Modifier.padding(top = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Rise(stage >= 4) { Feature(R.drawable.ic_offline, Saku.Cyan, "100% offline", "Bisa dipakai di pesawat atau tanpa sinyal") }
             Rise(stage >= 5) { Feature(R.drawable.ic_lock, Saku.Violet, "Privat", "Percakapan tersimpan hanya di HP Anda") }
-            Rise(stage >= 6) { Feature(R.drawable.ic_phone_fit, Saku.Gold, "Pas untuk HP Anda", "Model dipilih otomatis sesuai chip & RAM") }
+            Rise(stage >= 6) { Feature(R.drawable.ic_phone_fit, Saku.Lime, "Pas untuk HP Anda", "Model dipilih otomatis sesuai chip & RAM") }
         }
     }
 }

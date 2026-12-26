@@ -42,8 +42,9 @@ data class Palette(
 )
 
 private fun accentColors(accent: Accent, dark: Boolean): Pair<Color, Color> = when (accent) {
-    // main color (buttons, bubbles), then the readable tint used for accent text on cards
-    Accent.VIOLET -> Color(0xFF6C5CE7) to if (dark) Color(0xFFB7AEFF) else Color(0xFF5B4BD6)
+    // main color (buttons, bubbles), then the readable tint used for accent text on cards.
+    // Violet is the rntrn brand's own plum (#6A1B52, "Ruang Nalar" identity).
+    Accent.VIOLET -> Color(0xFF6A1B52) to if (dark) Color(0xFFE3A3CF) else Color(0xFF4A1038)
     Accent.BLUE -> Color(0xFF3D82F0) to if (dark) Color(0xFF9CC3FF) else Color(0xFF1C62CF)
     Accent.GREEN -> Color(0xFF1DA673) to if (dark) Color(0xFF7FE3B8) else Color(0xFF0B7F54)
     Accent.ORANGE -> Color(0xFFE8703F) to if (dark) Color(0xFFFFB899) else Color(0xFFB84C20)
@@ -53,44 +54,46 @@ private fun accentColors(accent: Accent, dark: Boolean): Pair<Color, Color> = wh
 fun paletteOf(dark: Boolean, accent: Accent): Palette {
     val (main, soft) = accentColors(accent, dark)
     return if (dark) {
+        // rntrn brand, dark: near-black plum page (#1D0B18) with the lime "sheltered dot" (#C6E35B).
         Palette(
             dark = true,
-            background = Color(0xFF0D1126),
-            codeBackground = Color(0xFF0A0E20),
-            card = Color(0xFF161B36),
-            tile = Color(0xFF1F2547),
-            line = Color(0xFF2A315C),
-            text = Color(0xFFEEF0FF),
-            textSoft = Color(0xFFC9CDEB),
-            textMuted = Color(0xFFA3A9CF),
-            textFaint = Color(0xFF8E95BF),
-            codeText = Color(0xFFDADDF5),
+            background = Color(0xFF1D0B18),
+            codeBackground = Color(0xFF170912),
+            card = Color(0xFF2C1426),
+            tile = Color(0xFF3A1C32),
+            line = Color(0xFF4A2C42),
+            text = Color(0xFFF6EEF4),
+            textSoft = Color(0xFFE3D5E0),
+            textMuted = Color(0xFFC3AEBD),
+            textFaint = Color(0xFF9A7E92),
+            codeText = Color(0xFFF1E9EF),
             cyan = Color(0xFF46C8F0),
             accent = main,
             accentSoft = soft,
             coral = Color(0xFFFF8F66),
             amber = Color(0xFFFFB547),
-            green = Color(0xFF4ADE9A),
+            green = Color(0xFFC6E35B),
         )
     } else {
+        // rntrn brand, light: warm near-white page (#FBF8FA) with the lime dot darkened to #6F9412.
         Palette(
             dark = false,
-            background = Color(0xFFF7F6FF),
-            codeBackground = Color(0xFFE9EBF5),
+            background = Color(0xFFFBF8FA),
+            codeBackground = Color(0xFFF1E9EF),
             card = Color(0xFFFFFFFF),
-            tile = Color(0xFFECEEF7),
-            line = Color(0xFFE6E3FA),
-            text = Color(0xFF1B1F4B),
-            textSoft = Color(0xFF2D3254),
-            textMuted = Color(0xFF5D6290),
-            textFaint = Color(0xFF737A9F),
-            codeText = Color(0xFF1C2040),
+            tile = Color(0xFFF6EEF4),
+            line = Color(0xFFD9CBD5),
+            text = Color(0xFF2E0F27),
+            textSoft = Color(0xFF4A2C42),
+            textMuted = Color(0xFF6B5264),
+            textFaint = Color(0xFFC3AEBD),
+            codeText = Color(0xFF2E0F27),
             cyan = Color(0xFF0B86B5),
             accent = main,
             accentSoft = soft,
             coral = Color(0xFFD9582D),
             amber = Color(0xFFB06C00),
-            green = Color(0xFF12935E),
+            green = Color(0xFF6F9412),
         )
     }
 }
@@ -119,15 +122,11 @@ object Saku {
     val Coral get() = palette.coral
     val Amber get() = palette.amber
     val Green get() = palette.green
-    /** Warm metallic accent for a modern-luxury feel: logo mark, premium highlights. */
-    val Gold = Color(0xFFE7B65C)
+    /** The rntrn mark's "sheltered dot": same color as [Green], named for where it's used. */
+    val Lime get() = palette.green
 
     val Gradient: Brush
         get() = Brush.horizontalGradient(0f to Cyan, 0.55f to Violet, 1f to Coral)
-
-    /** The logo's own gradient: violet deepening into gold, for the mark and its glow. */
-    val LogoGradient: Brush
-        get() = Brush.linearGradient(0f to Violet, 1f to Gold)
 
     /** A single variable font file, read at the weight each Text asks for. */
     private fun variable(resId: Int) = FontFamily(
