@@ -119,9 +119,15 @@ object Saku {
     val Coral get() = palette.coral
     val Amber get() = palette.amber
     val Green get() = palette.green
+    /** Warm metallic accent for a modern-luxury feel: logo mark, premium highlights. */
+    val Gold = Color(0xFFE7B65C)
 
     val Gradient: Brush
         get() = Brush.horizontalGradient(0f to Cyan, 0.55f to Violet, 1f to Coral)
+
+    /** The logo's own gradient: violet deepening into gold, for the mark and its glow. */
+    val LogoGradient: Brush
+        get() = Brush.linearGradient(0f to Violet, 1f to Gold)
 
     /** A single variable font file, read at the weight each Text asks for. */
     private fun variable(resId: Int) = FontFamily(
