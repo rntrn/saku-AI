@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp" android:height="240dp"
+    android:viewportWidth="296" android:viewportHeight="300">
+    <!-- Same rntrn mark as ic_logo_mark, inset to half size: small and quiet, just for the launch flash. -->
+    <group android:translateX="74" android:translateY="75">
+        <path
+            android:pathData="M16,150V0M16,74A58,58 0,0,1 132,74V150"
+            android:strokeColor="#F6EEF4"
+            android:strokeWidth="32"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path android:pathData="M74,127m-23,0a23,23 0,1,1 46,0a23,23 0,1,1 -46,0" android:fillColor="#C6E35B" />
+    </group>
+</vector>

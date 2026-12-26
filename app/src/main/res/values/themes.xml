@@ -1,7 +1,10 @@
 <resources>
-    <color name="saku_background">#0D1126</color>
+    <color name="saku_background">#1D0B18</color>
     <style name="Theme.SakuAI" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/saku_background</item>
         <item name="android:windowSplashScreenBackground">@color/saku_background</item>
+        <!-- Just the rntrn mark, small, only while the app is opening: the system fades it out on its own. -->
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/saku_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_rntrn</item>
     </style>
 </resources>
